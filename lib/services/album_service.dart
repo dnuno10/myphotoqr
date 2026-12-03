@@ -147,8 +147,24 @@ class AlbumService {
         .from('albums')
         .select()
         .eq('slug', slug)
-        .single();
-    return Album.fromJson(row);
+        .maybeSingle();
+    if (row != null) return Album.fromJson(row);
+
+    // The owner may have changed the URL: old links and QR codes still work.
+    final current = await supabase.rpc(
+      'resolve_album_slug',
+      params: {'p_slug': slug},
+    );
+    if (current is String && current.isNotEmpty && current != slug) {
+      final resolved = await supabase
+          .from('albums')
+          .select()
+          .eq('slug', current)
+          .single();
+      return Album.fromJson(resolved);
+    }
+
+    throw Exception('Album not found.');
   }
 
   String publicAlbumUrl(String slug) => '${AppConfig.appPublicBaseUrl}/a/$slug';

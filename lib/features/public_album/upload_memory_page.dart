@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:mime/mime.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/plans.dart';
 import '../../models/album.dart';
 import '../../models/album_settings.dart';
 import '../../services/album_service.dart';
 import '../../services/album_settings_service.dart';
 import '../../services/guest_session_service.dart';
+import '../../services/memories_service.dart';
 import '../../services/upload_service.dart';
 import '../../shared/media_duration/media_duration.dart';
 import '../../shared/ui/app_snackbars.dart';
@@ -19,6 +21,7 @@ import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
 import '../../shared/widgets/logo_mark.dart';
 import '../../shared/widgets/saas_surface.dart';
+import '../../shared/widgets/video_length_note.dart';
 
 class UploadMemoryPage extends StatefulWidget {
   const UploadMemoryPage({super.key, required this.slug});
@@ -31,7 +34,9 @@ class UploadMemoryPage extends StatefulWidget {
 
 class _UploadMemoryPageState extends State<UploadMemoryPage> {
   static const int _maxFilesPerBatch = 20;
-  static const Duration _maxVideoDuration = Duration(seconds: 10);
+  static const Duration _maxVideoDuration = Duration(
+    seconds: Plans.maxVideoSeconds,
+  );
   static const Duration _maxAudioDuration = Duration(minutes: 2);
 
   static const _photoExtensions = [
@@ -80,6 +85,8 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
   bool _moderationEnabled = false;
   bool _autoApproveUploads = true;
   bool _autoApproveNotes = true;
+  bool _videoTipAcknowledged = false;
+  bool _albumAvailable = true;
 
   @override
   void initState() {
@@ -89,6 +96,7 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
 
   Future<_UploadAlbumBundle> _loadAlbum() async {
     final album = await _albumService.getAlbumBySlug(widget.slug);
+    _albumAvailable = await MemoriesService().isAlbumAvailable(album.id);
     final settings =
         await _albumSettingsService.get(album.id) ??
         AlbumSettings.defaults(album.id);
@@ -158,6 +166,12 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
   Future<void> _pickFiles() async {
     if (_kind != UploadKind.media) return;
 
+    if (_allowVideos && !_videoTipAcknowledged) {
+      final ok = await showVideoLengthReminder(context);
+      if (!ok || !mounted) return;
+      _videoTipAcknowledged = true;
+    }
+
     final onlyPhotos = _allowPhotos && !_allowVideos;
     final onlyVideos = _allowVideos && !_allowPhotos;
     final onlyAudio = _allowAudio && !_allowPhotos && !_allowVideos;
@@ -200,7 +214,44 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
 
     if (limitedFiles.isEmpty) return;
 
-    setState(() => _files = limitedFiles);
+    // Check video length right away so guests know before hitting Upload.
+    setState(() => _loading = true);
+    final tooLong = <String>[];
+    try {
+      for (final file in limitedFiles) {
+        if (!_isVideoFile(file)) continue;
+        final duration = await readPickedMediaDuration(file);
+        if (duration != null && duration > _maxVideoDuration) {
+          tooLong.add(file.name);
+        }
+      }
+    } catch (_) {
+      // If we cannot read the length here we validate again on submit.
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+    if (!mounted) return;
+
+    final accepted = limitedFiles
+        .where((f) => !tooLong.contains(f.name))
+        .toList();
+
+    if (tooLong.isNotEmpty) {
+      _showError(
+        'Videos must be ${Plans.maxVideoSeconds} seconds or less. '
+        'We removed: ${tooLong.join(', ')}. '
+        'Tip: trim it in your phone gallery and try again.',
+      );
+    }
+
+    setState(() => _files = accepted);
+  }
+
+  bool _isVideoFile(PlatformFile file) {
+    final mimeType = lookupMimeType(file.name) ?? '';
+    final extension = (file.extension ?? '').toLowerCase().trim();
+    return mimeType.startsWith('video/') ||
+        _videoExtensions.contains(extension);
   }
 
   Future<void> _submit(Album album) async {
@@ -403,7 +454,9 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
     final parts = <String>[];
     if (tooLongVideos.isNotEmpty) {
       parts.add(
-        'Videos must be ${_maxVideoDuration.inSeconds}s or less. Remove: ${tooLongVideos.join(', ')}',
+        'Videos must be ${_maxVideoDuration.inSeconds} seconds or less. '
+        'Remove: ${tooLongVideos.join(', ')}. '
+        'Tip: trim it in your phone gallery and try again.',
       );
     }
     if (tooLongAudios.isNotEmpty) {
@@ -492,6 +545,17 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
     if (raw.contains('42501') || raw.contains('row-level security')) {
       return 'Uploads are currently unavailable. Please contact the album host.';
     }
+    final lower = raw.toLowerCase();
+    if (lower.contains('album_expired')) {
+      return 'This album is no longer accepting memories.';
+    }
+    if (lower.contains('413') ||
+        lower.contains('payload too large') ||
+        lower.contains('maximum allowed size') ||
+        lower.contains('entity too large')) {
+      return 'This file is too large to upload. Videos must be '
+          '${Plans.maxVideoSeconds} seconds or less — try a shorter clip.';
+    }
     if (raw.contains('ClientException: Load failed')) {
       return 'Network request failed. Please check your connection and try again.';
     }
@@ -569,7 +633,9 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
                       padding: const EdgeInsets.all(22),
                       color: Colors.white.withOpacity(0.92),
                       borderColor: Colors.white.withOpacity(0.65),
-                      child: requiresCode
+                      child: !_albumAvailable
+                          ? _closedNotice(album)
+                          : requiresCode
                           ? _codeForm(album)
                           : _uploadForm(album, settings),
                     ),
@@ -580,6 +646,38 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
           );
         },
       ),
+    );
+  }
+
+  Widget _closedNotice(Album album) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const LogoMark(size: 52),
+        const SizedBox(height: 16),
+        const Text(
+          'This album is closed',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.6,
+            color: Color(0xFF15151A),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'It is no longer accepting new memories. '
+          'Ask the host to keep it open with a subscription.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.black.withOpacity(0.55),
+            fontSize: 14.5,
+            height: 1.35,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 
@@ -825,7 +923,23 @@ class _UploadMemoryPageState extends State<UploadMemoryPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            switchInCurve: Curves.easeOutCubic,
+            transitionBuilder: (child, anim) => SizeTransition(
+              sizeFactor: anim,
+              axisAlignment: -1,
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: _allowVideos
+                ? const Padding(
+                    key: ValueKey('video-note'),
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: VideoLengthNote(),
+                  )
+                : const SizedBox.shrink(key: ValueKey('no-video-note')),
+          ),
           OutlinedButton.icon(
             onPressed: _loading ? null : _pickFiles,
             icon: const Icon(Icons.upload_file_rounded, size: 18),

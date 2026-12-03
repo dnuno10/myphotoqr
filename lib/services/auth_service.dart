@@ -1,5 +1,6 @@
 import '../core/supabase_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'subscription_service.dart';
 
 class AuthService {
   Future<void> sendOtp(String email) async {
@@ -27,6 +28,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    SubscriptionService.instance.clear();
     await supabase.auth.signOut();
   }
 }

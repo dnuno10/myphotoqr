@@ -5,7 +5,7 @@ import '../../core/supabase_client.dart';
 import '../../services/auth_service.dart';
 import 'logo_mark.dart';
 
-enum ShellSection { dashboard, albums, create, pricing }
+enum ShellSection { dashboard, albums, memories, create, subscription, pricing }
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.current, required this.child});
@@ -28,6 +28,10 @@ class AppShell extends StatelessWidget {
         context.go('/albums');
       case ShellSection.create:
         context.go('/create');
+      case ShellSection.memories:
+        context.go('/memories');
+      case ShellSection.subscription:
+        context.go('/subscription');
       case ShellSection.pricing:
         context.go('/pricing');
     }
@@ -160,10 +164,22 @@ class _Sidebar extends StatelessWidget {
             onTap: () => onSelect(ShellSection.albums),
           ),
           _NavItem(
+            icon: Icons.auto_awesome_outlined,
+            label: 'Memories',
+            active: current == ShellSection.memories,
+            onTap: () => onSelect(ShellSection.memories),
+          ),
+          _NavItem(
             icon: Icons.add_rounded,
             label: 'Create Album',
             active: current == ShellSection.create,
             onTap: () => onSelect(ShellSection.create),
+          ),
+          _NavItem(
+            icon: Icons.all_inclusive_rounded,
+            label: 'Subscription',
+            active: current == ShellSection.subscription,
+            onTap: () => onSelect(ShellSection.subscription),
           ),
           _NavItem(
             icon: Icons.sell_outlined,

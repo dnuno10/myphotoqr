@@ -4,6 +4,15 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@16.12.0?target=deno";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import {
+  ALBUM_PLAN_PRICES,
+  ALBUM_PLAN_RETENTION_DAYS,
+  findStripeCustomerId,
+  hasActiveSubscription,
+  normalizeInterval,
+  SUBSCRIPTION_PRICES,
+  upsertSubscription,
+} from "../_shared/subscription.ts";
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -18,6 +27,15 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const appBaseUrl = Deno.env.get("APP_PUBLIC_BASE_URL") ??
+  "https://app.myphotoqr.com";
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
 serve(async (req) => {
   try {
@@ -83,41 +101,141 @@ serve(async (req) => {
         );
       }
 
+      // Never trust the client with prices: the plan decides the price.
+      const plan = albumMeta.album_plan === "premium" ? "premium" : "basic";
+      if (priceId !== ALBUM_PLAN_PRICES[plan]) {
+        return json({ error: "invalid_price" }, 400);
+      }
+
       const metadata: Record<string, string> = {
         supabase_user_id: user.id,
         ...albumMeta,
+        album_plan: plan,
       };
 
-      const addonPriceId = body.addon_price_id;
-      const withArchive = typeof addonPriceId === "string" &&
-        addonPriceId.length > 0;
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const interval = normalizeInterval(body.subscription_interval);
+      // Already subscribed: the album is covered, do not sell it twice.
+      const withSubscription = interval !== null &&
+        !(await hasActiveSubscription(admin, user.id));
+      const customerId = await findStripeCustomerId(admin, user.id);
 
-      // A recurring add-on requires subscription mode; the one-time album
-      // price is charged on the first invoice together with the add-on.
+      metadata.album_subscription = withSubscription ? interval! : "none";
+
+      // A recurring price requires subscription mode; the one-time album
+      // price is charged on the first invoice together with it.
       const session = await stripe.checkout.sessions.create({
-        mode: withArchive ? "subscription" : "payment",
+        mode: withSubscription ? "subscription" : "payment",
         line_items: [
           { price: priceId, quantity: 1 },
-          ...(withArchive ? [{ price: addonPriceId, quantity: 1 }] : []),
+          ...(withSubscription
+            ? [{ price: SUBSCRIPTION_PRICES[interval!], quantity: 1 }]
+            : []),
         ],
         success_url: successUrl,
         cancel_url: cancelUrl,
         client_reference_id: user.id,
-        customer_email: user.email ?? undefined,
+        ...(customerId
+          ? { customer: customerId }
+          : { customer_email: user.email ?? undefined }),
         metadata,
-        ...(withArchive
+        allow_promotion_codes: true,
+        ...(withSubscription
           ? {
             subscription_data: {
-              metadata: { supabase_user_id: user.id, kind: "archive" },
+              metadata: { supabase_user_id: user.id, kind: "forever" },
             },
           }
           : {}),
       });
 
-      return new Response(JSON.stringify({ url: session.url }), {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return json({ url: session.url });
+    }
+
+    if (requestMode === "subscribe") {
+      const interval = normalizeInterval(body.interval);
+      if (!interval) return json({ error: "invalid_interval" }, 400);
+
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      if (await hasActiveSubscription(admin, user.id)) {
+        return json({ error: "already_subscribed" }, 409);
+      }
+
+      const customerId = await findStripeCustomerId(admin, user.id);
+
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        line_items: [{ price: SUBSCRIPTION_PRICES[interval], quantity: 1 }],
+        success_url:
+          `${appBaseUrl}/subscription?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appBaseUrl}/subscription?checkout=canceled`,
+        client_reference_id: user.id,
+        ...(customerId
+          ? { customer: customerId }
+          : { customer_email: user.email ?? undefined }),
+        allow_promotion_codes: true,
+        metadata: { supabase_user_id: user.id, kind: "forever" },
+        subscription_data: {
+          metadata: { supabase_user_id: user.id, kind: "forever" },
+        },
       });
+
+      return json({ url: session.url });
+    }
+
+    if (requestMode === "sync_subscription") {
+      // Pulls the latest state from Stripe so the UI does not depend on
+      // webhook latency right after checkout.
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const sessionId = typeof body.session_id === "string"
+        ? body.session_id
+        : null;
+
+      if (sessionId) {
+        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        const owner = session.metadata?.supabase_user_id ??
+          session.client_reference_id;
+        if (owner !== user.id) return json({ error: "Unauthorized" }, 401);
+
+        const subscriptionId = typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription?.id;
+        if (subscriptionId) {
+          const subscription = await stripe.subscriptions.retrieve(
+            subscriptionId,
+          );
+          await upsertSubscription(admin, { authUserId: user.id, subscription });
+        }
+      } else {
+        const customerId = await findStripeCustomerId(admin, user.id);
+        if (customerId) {
+          const list = await stripe.subscriptions.list({
+            customer: customerId,
+            status: "all",
+            limit: 20,
+          });
+          for (const subscription of list.data) {
+            await upsertSubscription(admin, {
+              authUserId: user.id,
+              subscription,
+            });
+          }
+        }
+      }
+
+      return json({ active: await hasActiveSubscription(admin, user.id) });
+    }
+
+    if (requestMode === "portal") {
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const customerId = await findStripeCustomerId(admin, user.id);
+      if (!customerId) return json({ error: "no_customer" }, 404);
+
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: customerId,
+        return_url: `${appBaseUrl}/subscription`,
+      });
+      return json({ url: portal.url });
     }
 
     if (requestMode === "get_album_result") {
@@ -261,7 +379,26 @@ serve(async (req) => {
         status: "active",
         upload_enabled: uploadEnabled,
         gallery_enabled: true,
+        expires_at: retentionEnd(albumEventDate, albumPlan),
+        storage_expires_at: retentionEnd(albumEventDate, albumPlan),
       };
+
+      const sessionSubscriptionId = typeof session.subscription === "string"
+        ? session.subscription
+        : session.subscription?.id;
+      if (sessionSubscriptionId) {
+        try {
+          const subscription = await stripe.subscriptions.retrieve(
+            sessionSubscriptionId,
+          );
+          await upsertSubscription(adminSupabase, {
+            authUserId: user.id,
+            subscription,
+          });
+        } catch (e) {
+          console.error("subscription sync failed", String(e));
+        }
+      }
 
       const { data: insertedAlbum, error: insertedAlbumError } = await adminSupabase
         .from("albums")
@@ -335,6 +472,16 @@ function slugify(value: string) {
 
   const suffix = Math.floor(Math.random() * 99999).toString().padStart(5, "0");
   return `${cleaned.length === 0 ? "album" : cleaned}-${suffix}`;
+}
+
+/** Plan period: N days after the event (or after purchase if no date). */
+function retentionEnd(eventDate: string | null, plan: "basic" | "premium") {
+  const parsed = eventDate ? new Date(`${eventDate}T23:59:59Z`) : null;
+  const base = parsed && !Number.isNaN(parsed.getTime()) && parsed > new Date()
+    ? parsed
+    : new Date();
+  const days = ALBUM_PLAN_RETENTION_DAYS[plan];
+  return new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 function normalizeMode(value: string) {

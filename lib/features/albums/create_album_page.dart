@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/plans.dart';
 import '../../services/payment_service.dart';
+import '../../services/subscription_service.dart';
 import '../../shared/ui/color_fill.dart';
 import '../../shared/ui/safe_user_messages.dart';
 import '../../shared/widgets/app_dialogs.dart';
@@ -18,10 +19,16 @@ const _pinkStrong = Color(0xFFE11D48);
 const _pinkTint = Color(0xFFFDF2F8);
 
 class CreateAlbumPage extends StatefulWidget {
-  const CreateAlbumPage({super.key, this.initialEventType, this.initialPlan});
+  const CreateAlbumPage({
+    super.key,
+    this.initialEventType,
+    this.initialPlan,
+    this.initialSubscribe = false,
+  });
 
   final String? initialEventType;
   final String? initialPlan;
+  final bool initialSubscribe;
 
   @override
   State<CreateAlbumPage> createState() => _CreateAlbumPageState();
@@ -52,7 +59,9 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
   bool _guestUploads = true;
   bool _moderation = false;
   bool _loading = false;
-  bool _archive = false;
+  bool _subscribe = false;
+  BillingInterval _interval = BillingInterval.year;
+  bool _alreadySubscribed = false;
 
   static const _eventTypes = [
     ('wedding', 'Wedding', Icons.favorite_outline_rounded, Color(0xFF3B5BDB)),
@@ -88,6 +97,14 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
         ? widget.initialEventType!
         : 'wedding';
     _plan = Plans.byId(widget.initialPlan ?? 'premium').plan;
+    _subscribe = widget.initialSubscribe;
+    SubscriptionService.instance.ensureLoadedIsActive().then((active) {
+      if (!mounted || !active) return;
+      setState(() {
+        _alreadySubscribed = true;
+        _subscribe = false;
+      });
+    });
   }
 
   @override
@@ -131,7 +148,8 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
         plan: _plan,
         guestUploadsEnabled: _guestUploads,
         moderationEnabled: _moderation && _plan == AlbumPlan.premium,
-        archiveAddOn: _archive,
+        subscriptionInterval:
+            (_subscribe && !_alreadySubscribed) ? _interval : null,
       );
 
       await _paymentService.startAlbumCheckout(draft);
@@ -236,15 +254,22 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
 
           final summary = _SummaryPanel(
             plan: _plan,
-            archive: _archive,
+            subscribe: _subscribe,
+            interval: _interval,
+            alreadySubscribed: _alreadySubscribed,
             loading: _loading,
             onPlanChanged: _setPlan,
-            onArchiveChanged: (v) => setState(() => _archive = v),
+            onSubscribeChanged: (v) => setState(() => _subscribe = v),
+            onIntervalChanged: (v) => setState(() {
+              _interval = v;
+              _subscribe = true;
+            }),
           );
 
           final payBar = _PayBar(
             plan: _plan,
-            archive: _archive,
+            subscribe: _subscribe && !_alreadySubscribed,
+            interval: _interval,
             loading: _loading,
             onCreate: _continueToPayment,
           );
@@ -1048,21 +1073,28 @@ class _ToggleRow extends StatelessWidget {
 class _SummaryPanel extends StatelessWidget {
   const _SummaryPanel({
     required this.plan,
-    required this.archive,
+    required this.subscribe,
+    required this.interval,
+    required this.alreadySubscribed,
     required this.loading,
     required this.onPlanChanged,
-    required this.onArchiveChanged,
+    required this.onSubscribeChanged,
+    required this.onIntervalChanged,
   });
 
   final AlbumPlan plan;
-  final bool archive;
+  final bool subscribe;
+  final BillingInterval interval;
+  final bool alreadySubscribed;
   final bool loading;
   final ValueChanged<AlbumPlan> onPlanChanged;
-  final ValueChanged<bool> onArchiveChanged;
+  final ValueChanged<bool> onSubscribeChanged;
+  final ValueChanged<BillingInterval> onIntervalChanged;
 
   @override
   Widget build(BuildContext context) {
     final info = Plans.byId(plan.name);
+    final forever = subscribe || alreadySubscribed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1096,10 +1128,15 @@ class _SummaryPanel extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 4),
-              _ArchiveOption(
-                selected: archive,
-                onTap: loading ? null : () => onArchiveChanged(!archive),
-              ),
+              if (alreadySubscribed)
+                const _ForeverIncluded()
+              else
+                _ForeverOption(
+                  selected: subscribe,
+                  interval: interval,
+                  onTap: loading ? null : () => onSubscribeChanged(!subscribe),
+                  onIntervalChanged: loading ? null : onIntervalChanged,
+                ),
             ],
           ),
         ),
@@ -1134,56 +1171,35 @@ class _SummaryPanel extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               for (final f in info.features)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        size: 19,
-                        color: Color(0xFF22C55E),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          f,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            height: 1.3,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF3F3F46),
+                _IncludedLine(text: f, color: const Color(0xFF22C55E)),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: forever
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          const Text(
+                            'With ${SubscriptionPlan.name}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.2,
+                              color: Color(0xFF2456F5),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (archive) ...[
-                const SizedBox(height: 2),
-                const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.check_circle_rounded,
-                      size: 19,
-                      color: Color(0xFF6D28D9),
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Permanent archive: your album stays in the cloud while you renew',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.3,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF3F3F46),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                          const SizedBox(height: 8),
+                          for (final f in SubscriptionPlan.features)
+                            _IncludedLine(
+                              text: f.title,
+                              color: const Color(0xFF2456F5),
+                            ),
+                        ],
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
             ],
           ),
         ),
@@ -1192,86 +1208,276 @@ class _SummaryPanel extends StatelessWidget {
   }
 }
 
-class _ArchiveOption extends StatelessWidget {
-  const _ArchiveOption({required this.selected, required this.onTap});
+class _IncludedLine extends StatelessWidget {
+  const _IncludedLine({required this.text, required this.color});
 
-  final bool selected;
-  final VoidCallback? onTap;
+  final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    const purple = Color(0xFF6D28D9);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.check_circle_rounded, size: 19, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.3,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF3F3F46),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForeverIncluded extends StatelessWidget {
+  const _ForeverIncluded();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF3FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC9D6FF)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.verified_rounded, color: Color(0xFF2456F5)),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Your ${SubscriptionPlan.name} subscription covers this album: '
+              'it stays available forever.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: _ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ForeverOption extends StatelessWidget {
+  const _ForeverOption({
+    required this.selected,
+    required this.interval,
+    required this.onTap,
+    required this.onIntervalChanged,
+  });
+
+  final bool selected;
+  final BillingInterval interval;
+  final VoidCallback? onTap;
+  final ValueChanged<BillingInterval>? onIntervalChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const blue = Color(0xFF2456F5);
+    final price = SubscriptionPlan.of(interval);
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF5F3FF) : Colors.white,
+          color: selected ? const Color(0xFFEFF3FF) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? purple : _line,
+            color: selected ? blue : _line,
             width: selected ? 1.6 : 1,
           ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              selected
-                  ? Icons.check_box_rounded
-                  : Icons.check_box_outline_blank_rounded,
-              size: 22,
-              color: selected ? purple : const Color(0xFFA1A1AA),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Add permanent archive',
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: _ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Keep your event in the cloud without losing anything. '
-                    'If you stop renewing, it is removed after a '
-                    '${Plans.archiveGraceDays}-day grace period unless you export it.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.35,
-                      color: _muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  Plans.archivePriceLabel,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: _ink,
+                Icon(
+                  selected
+                      ? Icons.check_box_rounded
+                      : Icons.check_box_outline_blank_rounded,
+                  size: 22,
+                  color: selected ? blue : const Color(0xFFA1A1AA),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'Keep it forever',
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: _ink,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF77CC3E),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'HIGHLY RECOMMENDED',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Avoid losing your memories when the plan ends. All your '
+                        'albums stay reachable from the same link and QR, safely '
+                        'in the cloud, plus family invites, anniversary emails, '
+                        'yearly recaps and more. Your guests will thank you. '
+                        'Cancel any time.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: _muted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const Text(
-                  '/ year',
-                  style: TextStyle(fontSize: 12, color: _muted),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      price.priceLabel,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: _ink,
+                      ),
+                    ),
+                    Text(
+                      '/ ${price.unit}',
+                      style: const TextStyle(fontSize: 12, color: _muted),
+                    ),
+                  ],
                 ),
               ],
             ),
+            const SizedBox(height: 10),
+            _IntervalToggle(value: interval, onChanged: onIntervalChanged),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _IntervalToggle extends StatelessWidget {
+  const _IntervalToggle({required this.value, required this.onChanged});
+
+  final BillingInterval value;
+  final ValueChanged<BillingInterval>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(BillingInterval interval, String label, String? badge) {
+      final active = value == interval;
+      return Expanded(
+        child: GestureDetector(
+          onTap: onChanged == null ? null : () => onChanged!(interval),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: active ? _ink : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: active ? Colors.white : _ink,
+                    ),
+                  ),
+                ),
+                if (badge != null) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    badge,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: active
+                          ? const Color(0xFF9BE07A)
+                          : const Color(0xFF2E9D57),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Row(
+        children: [
+          option(
+            BillingInterval.month,
+            '${SubscriptionPlan.monthly.priceLabel} monthly',
+            null,
+          ),
+          option(
+            BillingInterval.year,
+            '${SubscriptionPlan.yearly.priceLabel} yearly',
+            '-${SubscriptionPlan.yearlySavingsPercent}%',
+          ),
+        ],
       ),
     );
   }
@@ -1280,20 +1486,23 @@ class _ArchiveOption extends StatelessWidget {
 class _PayBar extends StatelessWidget {
   const _PayBar({
     required this.plan,
-    required this.archive,
+    required this.subscribe,
+    required this.interval,
     required this.loading,
     required this.onCreate,
   });
 
   final AlbumPlan plan;
-  final bool archive;
+  final bool subscribe;
+  final BillingInterval interval;
   final bool loading;
   final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
     final info = Plans.byId(plan.name);
-    final total = info.price + (archive ? Plans.archivePrice : 0);
+    final sub = SubscriptionPlan.of(interval);
+    final total = info.price + (subscribe ? sub.price : 0);
     final totalLabel = '\$${total.toStringAsFixed(2)}';
 
     return Column(
@@ -1304,8 +1513,8 @@ class _PayBar extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                archive
-                    ? '${info.name} + archive, then ${Plans.archivePriceLabel}/year'
+                subscribe
+                    ? '${info.name} + Forever today, then ${sub.priceLabel}${sub.shortUnit}'
                     : '${info.name} · one-time payment',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

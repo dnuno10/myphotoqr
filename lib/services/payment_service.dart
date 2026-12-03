@@ -35,7 +35,7 @@ class AlbumCheckoutDraft {
     this.plan = AlbumPlan.basic,
     this.guestUploadsEnabled = true,
     this.moderationEnabled = false,
-    this.archiveAddOn = false,
+    this.subscriptionInterval,
   });
 
   final String title;
@@ -56,7 +56,9 @@ class AlbumCheckoutDraft {
   final AlbumPlan plan;
   final bool guestUploadsEnabled;
   final bool moderationEnabled;
-  final bool archiveAddOn;
+  /// When set, the album checkout also starts the MyPhotoQR Forever
+  /// subscription with this billing interval.
+  final BillingInterval? subscriptionInterval;
 
   Map<String, dynamic> toJson() {
     return {
@@ -90,7 +92,7 @@ class AlbumCheckoutDraft {
       'album_plan': plan.name,
       'album_upload_enabled': guestUploadsEnabled ? 'true' : 'false',
       'album_moderation_enabled': moderationEnabled ? 'true' : 'false',
-      'album_archive_addon': archiveAddOn ? 'true' : 'false',
+      'album_subscription': subscriptionInterval?.name ?? 'none',
     };
 
     if (themeColorMode == 'gradient' && themeColorGradient != null) {
@@ -167,9 +169,7 @@ class PaymentService {
   Future<void> startAlbumCheckout(AlbumCheckoutDraft draft) async {
     final priceId = Plans.byId(draft.plan.name).priceId;
 
-    if (priceId.startsWith('price_REPLACE') ||
-        (draft.archiveAddOn &&
-            AppConfig.stripeArchivePriceId.startsWith('price_REPLACE'))) {
+    if (priceId.startsWith('price_REPLACE')) {
       throw const PaymentUserMessageException(_checkoutConfigError);
     }
 
@@ -193,7 +193,8 @@ class PaymentService {
       body: {
         'mode': 'create_album',
         'price_id': priceId,
-        if (draft.archiveAddOn) 'addon_price_id': AppConfig.stripeArchivePriceId,
+        if (draft.subscriptionInterval != null)
+          'subscription_interval': draft.subscriptionInterval!.name,
         'product_id': AppConfig.stripeProductId,
         'success_url': AppConfig.paymentSuccessUrl,
         'cancel_url': AppConfig.paymentCancelUrl,

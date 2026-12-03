@@ -15,8 +15,13 @@ class AppConfig {
   // Premium plan ($19.99, one-time). Product: prod_VIZOEGFMmybozl
   static const String stripePremiumPriceId = 'price_1UHyG63kPVs6fjFLBIPwCsSo';
 
-  // Permanent archive add-on ($49.99 / year, recurring). Product: prod_VIZQxIJM5P3b6o
-  static const String stripeArchivePriceId = 'price_1UHyHX3kPVs6fjFLC0DcN62Y';
+  // MyPhotoQR Forever subscription. Product: prod_VIZQxIJM5P3b6o
+  // The Edge Function maps "month"/"year" to these prices server-side.
+  static const String stripeSubscriptionProductId = 'prod_VIZQxIJM5P3b6o';
+  static const String stripeSubscriptionMonthlyPriceId =
+      'price_1UiNgf3kPVs6fjFLqr22TPKE'; // $2.99 / month
+  static const String stripeSubscriptionYearlyPriceId =
+      'price_1UiNgf3kPVs6fjFLoI6kk3uj'; // $19.99 / year
 
   static const String albumMediaBucket = 'album-media';
 

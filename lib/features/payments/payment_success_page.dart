@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/payment_service.dart';
+import '../../services/subscription_service.dart';
 import '../../shared/widgets/logo_mark.dart';
 
 class PaymentSuccessPage extends StatefulWidget {
@@ -78,6 +79,8 @@ class _PaymentSuccessPageState extends State<PaymentSuccessPage> {
 
       if (result.isReady) {
         _timer?.cancel();
+        // The checkout may have included the subscription.
+        SubscriptionService.instance.load(force: true).ignore();
         context.go('/album/${result.albumId}');
         return;
       }

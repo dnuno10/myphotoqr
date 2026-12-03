@@ -8,6 +8,7 @@ import '../../services/album_service.dart';
 import '../../services/album_settings_service.dart';
 import '../../services/album_export_service.dart';
 import '../../services/guest_session_service.dart';
+import '../../services/memories_service.dart';
 import '../../services/upload_service.dart';
 import '../../shared/ui/app_snackbars.dart';
 import '../../shared/ui/safe_user_messages.dart';
@@ -39,6 +40,7 @@ class _PublicAlbumPageState extends State<PublicAlbumPage> {
   bool _exporting = false;
   bool _unlocking = false;
   bool _accessGranted = false;
+  bool _albumAvailable = true;
   final _codeCtrl = TextEditingController();
 
   @override
@@ -55,6 +57,7 @@ class _PublicAlbumPageState extends State<PublicAlbumPage> {
 
   Future<_PublicAlbumBundle> _loadAlbum() async {
     final album = await _service.getAlbumBySlug(widget.slug);
+    _albumAvailable = await MemoriesService().isAlbumAvailable(album.id);
     final settings =
         await _albumSettingsService.get(album.id) ??
         AlbumSettings.defaults(album.id);
@@ -235,6 +238,18 @@ class _PublicAlbumPageState extends State<PublicAlbumPage> {
 
           final bundle = snapshot.data!;
           final album = bundle.album;
+
+          if (!_albumAvailable) {
+            return _EventEmojiBackground(
+              eventType: album.eventType,
+              child: const ErrorView(
+                message:
+                    'This album is no longer available. Its storage period ended. '
+                    'The host can bring it back any time with a subscription.',
+              ),
+            );
+          }
+
           final settings = bundle.settings;
           final eventCopy = eventThemeCopy(album.eventType);
           final backgroundFill = ColorFillValue.fromAlbumFields(

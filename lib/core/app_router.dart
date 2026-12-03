@@ -10,6 +10,10 @@ import '../features/albums/albums_page.dart';
 import '../features/albums/pricing_page.dart';
 import '../features/albums/album_admin_page.dart';
 import '../features/albums/album_settings_page.dart';
+import '../features/albums/album_forever_page.dart';
+import '../features/memories/memories_page.dart';
+import '../features/memories/presentation_page.dart';
+import '../features/subscription/subscription_page.dart';
 import '../features/payments/payment_success_page.dart';
 import '../features/public_album/public_album_page.dart';
 import '../features/public_album/upload_memory_page.dart';
@@ -71,10 +75,33 @@ class AppRouter {
       GoRoute(path: '/albums', builder: (_, __) => const AlbumsPage()),
       GoRoute(path: '/pricing', builder: (_, __) => const PricingPage()),
       GoRoute(
+        path: '/subscription',
+        builder: (_, state) => SubscriptionPage(
+          checkout: state.uri.queryParameters['checkout'],
+          sessionId: state.uri.queryParameters['session_id'],
+        ),
+      ),
+      GoRoute(
+        path: '/memories',
+        builder: (_, state) => MemoriesPage(
+          initialTab: state.uri.queryParameters['tab'],
+          initialYear: int.tryParse(state.uri.queryParameters['year'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/memories/presentation',
+        builder: (_, state) => PresentationPage(
+          year: int.tryParse(state.uri.queryParameters['year'] ?? ''),
+          albumId: state.uri.queryParameters['album'],
+          collectionId: state.uri.queryParameters['collection'],
+        ),
+      ),
+      GoRoute(
         path: '/create',
         builder: (_, state) => CreateAlbumPage(
           initialEventType: state.uri.queryParameters['type'],
           initialPlan: state.uri.queryParameters['plan'],
+          initialSubscribe: state.uri.queryParameters['forever'] == '1',
         ),
       ),
       GoRoute(
@@ -89,6 +116,11 @@ class AppRouter {
         path: '/album/:id',
         builder: (_, state) =>
             AlbumAdminPage(albumId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/album/:id/forever',
+        builder: (_, state) =>
+            AlbumForeverPage(albumId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/album/:id/settings',

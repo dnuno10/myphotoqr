@@ -32,6 +32,9 @@ class Album {
     required this.totalAudios,
     required this.totalNotes,
     required this.createdAt,
+    this.expiresAt,
+    this.collectionId,
+    this.anniversaryEmailsEnabled = true,
   });
 
   final String id;
@@ -66,6 +69,18 @@ class Album {
   final int totalAudios;
   final int totalNotes;
   final DateTime createdAt;
+
+  /// End of the plan period. After it, the album stays online only while the
+  /// owner keeps the subscription active.
+  final DateTime? expiresAt;
+  final String? collectionId;
+  final bool anniversaryEmailsEnabled;
+
+  bool get planPeriodEnded =>
+      expiresAt != null && expiresAt!.isBefore(DateTime.now());
+
+  /// Date used to place the album on the timeline.
+  DateTime get memoryDate => eventDate ?? createdAt;
 
   factory Album.fromJson(Map<String, dynamic> json) {
     return Album(
@@ -104,6 +119,11 @@ class Album {
       totalAudios: json['total_audios'] ?? 0,
       totalNotes: json['total_notes'] ?? 0,
       createdAt: DateTime.parse(json['created_at']),
+      expiresAt: json['expires_at'] == null
+          ? null
+          : DateTime.tryParse(json['expires_at'].toString()),
+      collectionId: json['collection_id'],
+      anniversaryEmailsEnabled: json['anniversary_emails_enabled'] ?? true,
     );
   }
 }

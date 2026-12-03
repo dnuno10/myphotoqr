@@ -87,3 +87,9 @@ verify_jwt = false
 
 [functions.album-export-myphotoqr]
 verify_jwt = false
+
+[functions.family-invite]
+verify_jwt = false
+
+[functions.memories-anniversary]
+verify_jwt = false

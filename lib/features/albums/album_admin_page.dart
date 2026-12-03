@@ -16,10 +16,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:intl/intl.dart';
+
+import '../../core/plans.dart';
 import '../../models/album.dart';
 import '../../models/note.dart';
+import '../../models/subscription.dart';
 import '../../services/album_export_service.dart';
 import '../../services/album_service.dart';
+import '../../services/subscription_service.dart';
 import '../../shared/ui/app_snackbars.dart';
 import '../../shared/ui/color_utils.dart';
 import '../../shared/ui/event_icons.dart';
@@ -475,6 +480,8 @@ class _AlbumAdminPageState extends State<AlbumAdminPage> {
                             ),
                             onSettings: () =>
                                 context.go('/album/${album.id}/settings'),
+                            onForever: () =>
+                                context.go('/album/${album.id}/forever'),
                           ),
                           Expanded(child: scrollView),
                         ],
@@ -494,12 +501,14 @@ class _AlbumSidebar extends StatelessWidget {
     required this.onPublicAlbum,
     required this.onSlideshow,
     required this.onSettings,
+    required this.onForever,
   });
 
   final VoidCallback onDashboard;
   final VoidCallback onPublicAlbum;
   final VoidCallback onSlideshow;
   final VoidCallback onSettings;
+  final VoidCallback onForever;
 
   @override
   Widget build(BuildContext context) {
@@ -543,6 +552,13 @@ class _AlbumSidebar extends StatelessWidget {
             tooltip: 'Settings',
             label: 'Settings',
             onTap: onSettings,
+          ),
+          const SizedBox(height: 12),
+          _NavButton(
+            icon: Icons.all_inclusive_rounded,
+            tooltip: 'Forever',
+            label: 'Forever',
+            onTap: onForever,
           ),
         ],
       ),
@@ -1067,8 +1083,138 @@ class _AlbumMainPanel extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: 14),
+          _ForeverBanner(album: album),
         ],
       ),
+    );
+  }
+}
+
+class _ForeverBanner extends StatefulWidget {
+  const _ForeverBanner({required this.album});
+
+  final Album album;
+
+  @override
+  State<_ForeverBanner> createState() => _ForeverBannerState();
+}
+
+class _ForeverBannerState extends State<_ForeverBanner> {
+  bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SubscriptionService.instance.ensureLoadedIsActive();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<UserSubscription?>(
+      valueListenable: SubscriptionService.instance.current,
+      builder: (context, sub, _) {
+        final active = sub?.isActive ?? false;
+        final expires = widget.album.expiresAt;
+        final String subtitle;
+        if (active) {
+          subtitle =
+              'Available forever · custom URL, family invites, anniversaries';
+        } else if (widget.album.planPeriodEnded) {
+          subtitle = 'The plan period ended. Subscribe to bring it back online.';
+        } else if (expires != null) {
+          subtitle =
+              'Online until ${DateFormat.yMMMd().format(expires.toLocal())}. '
+              'Keep it forever from ${SubscriptionPlan.monthly.priceLabel}/mo.';
+        } else {
+          subtitle = 'Keep it forever and unlock family features.';
+        }
+
+        final color = active
+            ? const Color(0xFF2456F5)
+            : widget.album.planPeriodEnded
+            ? const Color(0xFFE08832)
+            : const Color(0xFF474542);
+
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            onTap: () => context.go(
+              active ? '/album/${widget.album.id}/forever' : '/subscription',
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, _hover ? -3 : 0, 0),
+              padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withOpacity(_hover ? 0.35 : 0),
+                    blurRadius: 22,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: _hover ? -0.06 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutBack,
+                    child: Icon(
+                      active
+                          ? Icons.all_inclusive_rounded
+                          : Icons.cloud_off_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          active
+                              ? 'Forever features'
+                              : 'Keep this album forever',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.3,
+                            color: Colors.white.withOpacity(0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedPadding(
+                    duration: const Duration(milliseconds: 220),
+                    padding: EdgeInsets.only(left: _hover ? 10 : 4),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

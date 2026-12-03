@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/supabase_client.dart';
 import '../../models/album.dart';
@@ -49,9 +50,22 @@ class _SlideshowPageState extends State<SlideshowPage> {
   final List<_SlideContent> _queue = [];
   int _index = 0;
   Timer? _timer;
+  Timer? _pollTimer;
   StreamSubscription<List<Map<String, dynamic>>>? _mediaSub;
   StreamSubscription<List<Map<String, dynamic>>>? _notesSub;
   Object? _error;
+
+  /// Items that arrived while the display was open: shown next, in order.
+  final List<String> _fresh = [];
+  final Set<String> _freshShown = {};
+  bool _mediaPrimed = false;
+  bool _notesPrimed = false;
+  DateTime _slideStartedAt = DateTime.now();
+  bool _muted = true;
+  bool _live = false;
+
+  static const _pollEvery = Duration(seconds: 8);
+  static const _maxVideoSlide = Duration(seconds: 35);
 
   @override
   void initState() {
@@ -62,6 +76,7 @@ class _SlideshowPageState extends State<SlideshowPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _pollTimer?.cancel();
     _mediaSub?.cancel();
     _notesSub?.cancel();
     _focusNode.dispose();
@@ -69,14 +84,69 @@ class _SlideshowPageState extends State<SlideshowPage> {
     super.dispose();
   }
 
-  void _next() {
-    if (_queue.isEmpty) return;
-    setState(() => _index = (_index + 1) % _queue.length);
-  }
+  void _next() => _advance(manual: true);
 
   void _prev() {
     if (_queue.isEmpty) return;
-    setState(() => _index = (_index - 1 + _queue.length) % _queue.length);
+    setState(() {
+      _index = (_index - 1 + _queue.length) % _queue.length;
+      _slideStartedAt = DateTime.now();
+    });
+    _scheduleCurrent();
+  }
+
+  int get _intervalSeconds {
+    final s = _settings?.intervalSeconds ?? 5;
+    return s <= 0 ? 5 : s;
+  }
+
+  bool _isVideo(_SlideContent item) =>
+      item.kind == _SlideKind.media && item.media!.type == 'video';
+
+  /// Goes to the next slide. Newly uploaded items jump the line.
+  void _advance({bool manual = false}) {
+    if (!mounted || _queue.isEmpty) return;
+
+    setState(() {
+      String? freshId;
+      while (_fresh.isNotEmpty && freshId == null) {
+        final id = _fresh.removeAt(0);
+        if (_queue.any((q) => q.id == id)) freshId = id;
+      }
+
+      if (freshId != null && !manual) {
+        _index = _queue.indexWhere((q) => q.id == freshId);
+        _freshShown.add(freshId);
+      } else {
+        _index = (_index + 1) % _queue.length;
+      }
+      _slideStartedAt = DateTime.now();
+    });
+    _scheduleCurrent();
+  }
+
+  /// One timer per slide: photos/notes use the interval, videos play to the
+  /// end (the video widget calls [_advance]) with a safety limit.
+  void _scheduleCurrent() {
+    _timer?.cancel();
+    if (_queue.isEmpty) return;
+    final current = _queue[_index.clamp(0, _queue.length - 1)];
+    final wait = _isVideo(current)
+        ? _maxVideoSlide
+        : Duration(seconds: _intervalSeconds);
+    _timer = Timer(wait, _advance);
+  }
+
+  /// New content arrived: show it right away unless the current slide just
+  /// started (min 2s) or a video is playing.
+  void _onFreshArrived() {
+    if (_queue.isEmpty) return;
+    final current = _queue[_index.clamp(0, _queue.length - 1)];
+    if (_isVideo(current)) return;
+    final shown = DateTime.now().difference(_slideStartedAt);
+    const minShow = Duration(seconds: 2);
+    _timer?.cancel();
+    _timer = Timer(shown >= minShow ? Duration.zero : minShow - shown, _advance);
   }
 
   void _exitSlideshow() {
@@ -133,39 +203,76 @@ class _SlideshowPageState extends State<SlideshowPage> {
     required SlideshowSettings settings,
   }) {
     _timer?.cancel();
+    _pollTimer?.cancel();
     _mediaSub?.cancel();
     _notesSub?.cancel();
     _mediaById.clear();
     _notesById.clear();
     _queue.clear();
+    _fresh.clear();
+    _freshShown.clear();
+    _mediaPrimed = false;
+    _notesPrimed = !settings.showNotes;
     _index = 0;
+
+    _subscribeLive(album, settings);
+
+    // Safety net: even if Realtime is unavailable (network, publication,
+    // sleeping tab), new uploads appear within a few seconds.
+    _pollTimer = Timer.periodic(_pollEvery, (_) => _poll(album, settings));
+    _poll(album, settings);
+  }
+
+  bool _mediaVisible(MediaUpload m, SlideshowSettings settings) {
+    if (settings.onlyApprovedMedia && m.status.toLowerCase() != 'approved') {
+      return false;
+    }
+    if (m.isHidden) return false;
+    if (settings.onlyFeaturedMedia && !m.isFeatured) return false;
+    if (m.type == 'photo') return settings.showPhotos;
+    if (m.type == 'video') return settings.showVideos;
+    // Audio has no picture: keep it out of the visual display.
+    return false;
+  }
+
+  bool _noteVisible(MemoryNote n, SlideshowSettings settings) {
+    if (settings.onlyApprovedMedia && n.status.toLowerCase() != 'approved') {
+      return false;
+    }
+    if (n.isHidden) return false;
+    if (settings.onlyFeaturedMedia && !n.isFeatured) return false;
+    return true;
+  }
+
+  void _subscribeLive(Album album, SlideshowSettings settings) {
+    _mediaSub?.cancel();
+    _notesSub?.cancel();
 
     _mediaSub = supabase
         .from('media_uploads')
         .stream(primaryKey: ['id'])
         .eq('album_id', album.id)
         .order('created_at', ascending: true)
-        .listen((rows) {
-          final media = rows.map((e) => MediaUpload.fromJson(e)).where((m) {
-            if (settings.onlyApprovedMedia &&
-                m.status.toLowerCase() != 'approved') {
-              return false;
-            }
-            if (m.isHidden) return false;
-            if (settings.onlyFeaturedMedia && !m.isFeatured) return false;
-
-            if (m.type == 'photo') return settings.showPhotos;
-            if (m.type == 'video') return settings.showVideos;
-            if (m.type == 'audio') return settings.showVideos;
-
-            return true;
-          }).toList();
-
-          if (!mounted) return;
-          setState(() {
+        .listen(
+          (rows) {
+            final media = rows
+                .map((e) => MediaUpload.fromJson(e))
+                .where((m) => _mediaVisible(m, settings))
+                .toList();
+            if (!mounted) return;
+            _live = true;
             _applyMediaSnapshot(media);
-          });
-        });
+          },
+          onError: (_) {
+            // Polling keeps the display up to date; retry the live channel.
+            if (mounted) setState(() => _live = false);
+            Future.delayed(const Duration(seconds: 10), () {
+              if (mounted && _album?.id == album.id) {
+                _subscribeLive(album, settings);
+              }
+            });
+          },
+        );
 
     if (settings.showNotes) {
       _notesSub = supabase
@@ -173,30 +280,54 @@ class _SlideshowPageState extends State<SlideshowPage> {
           .stream(primaryKey: ['id'])
           .eq('album_id', album.id)
           .order('created_at', ascending: true)
-          .listen((rows) {
-            final notes = rows.map((e) => MemoryNote.fromJson(e)).where((n) {
-              if (settings.onlyApprovedMedia &&
-                  n.status.toLowerCase() != 'approved') {
-                return false;
-              }
-              if (n.isHidden) return false;
-              if (settings.onlyFeaturedMedia && !n.isFeatured) return false;
-              return true;
-            }).toList();
-
-            if (!mounted) return;
-            setState(() => _applyNotesSnapshot(notes));
-          });
+          .listen(
+            (rows) {
+              final notes = rows
+                  .map((e) => MemoryNote.fromJson(e))
+                  .where((n) => _noteVisible(n, settings))
+                  .toList();
+              if (!mounted) return;
+              _applyNotesSnapshot(notes);
+            },
+            onError: (_) {},
+          );
     }
+  }
 
-    final interval = settings.intervalSeconds <= 0
-        ? 5
-        : settings.intervalSeconds;
-    _timer = Timer.periodic(Duration(seconds: interval), (_) {
+  Future<void> _poll(Album album, SlideshowSettings settings) async {
+    try {
+      final mediaRows = await supabase
+          .from('media_uploads')
+          .select()
+          .eq('album_id', album.id)
+          .isFilter('deleted_at', null)
+          .order('created_at', ascending: true);
       if (!mounted) return;
-      if (_queue.isEmpty) return;
-      setState(() => _index = (_index + 1) % _queue.length);
-    });
+      _applyMediaSnapshot(
+        (mediaRows as List)
+            .map((e) => MediaUpload.fromJson(e as Map<String, dynamic>))
+            .where((m) => _mediaVisible(m, settings))
+            .toList(),
+      );
+
+      if (settings.showNotes) {
+        final noteRows = await supabase
+            .from('notes')
+            .select()
+            .eq('album_id', album.id)
+            .isFilter('deleted_at', null)
+            .order('created_at', ascending: true);
+        if (!mounted) return;
+        _applyNotesSnapshot(
+          (noteRows as List)
+              .map((e) => MemoryNote.fromJson(e as Map<String, dynamic>))
+              .where((n) => _noteVisible(n, settings))
+              .toList(),
+        );
+      }
+    } catch (_) {
+      // Temporary network error: next poll retries.
+    }
   }
 
   Future<void> _unlock(Album album) async {
@@ -394,8 +525,20 @@ class _SlideshowPageState extends State<SlideshowPage> {
                     item: items[safeIndex],
                     textColor: (settings.textColor).toColorOr(Colors.white),
                     showCaptions: settings.showCaptions,
+                    muted: _muted,
+                    onVideoEnded: () {
+                      if (!mounted || _queue.isEmpty) return;
+                      final current = _queue[_index.clamp(0, _queue.length - 1)];
+                      if (current.id == items[safeIndex].id) _advance();
+                    },
                   ),
                 ),
+                if (_freshShown.contains(items[safeIndex].id))
+                  Positioned(
+                    top: hudPad,
+                    left: hudPad,
+                    child: _NewBadge(key: ValueKey('new-${items[safeIndex].id}')),
+                  ),
                 Positioned(
                   top: hudPad,
                   right: hudPad,
@@ -485,6 +628,21 @@ class _SlideshowPageState extends State<SlideshowPage> {
                             ),
                           ),
                         ),
+                        _LiveDot(live: _live),
+                        const SizedBox(width: 12),
+                        if (_isVideo(items[safeIndex])) ...[
+                          IconButton(
+                            tooltip: _muted ? 'Activar sonido' : 'Silenciar',
+                            onPressed: () => setState(() => _muted = !_muted),
+                            icon: Icon(
+                              _muted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                            ),
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         Text(
                           '${safeIndex + 1}/${items.length}',
                           style: const TextStyle(color: Colors.white70),
@@ -499,30 +657,84 @@ class _SlideshowPageState extends State<SlideshowPage> {
   }
 
   void _applyMediaSnapshot(List<MediaUpload> media) {
-    final incomingIds = <String>{};
-    for (final m in media) {
-      incomingIds.add(m.id);
-      _mediaById[m.id] = m;
-    }
-    _mediaById.removeWhere((id, _) => !incomingIds.contains(id));
-    _reconcileQueue();
+    final incoming = {for (final m in media) m.id: m};
+    final added = media.where((m) => !_mediaById.containsKey(m.id)).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    _mediaById
+      ..removeWhere((id, _) => !incoming.containsKey(id))
+      ..addAll(incoming);
+
+    final fresh = _mediaPrimed ? added.map((m) => m.id).toList() : <String>[];
+    _mediaPrimed = true;
+    _afterSnapshot(fresh);
   }
 
   void _applyNotesSnapshot(List<MemoryNote> notes) {
-    final incomingIds = <String>{};
-    for (final n in notes) {
-      incomingIds.add(n.id);
-      _notesById[n.id] = n;
+    final incoming = {for (final n in notes) n.id: n};
+    final added = notes.where((n) => !_notesById.containsKey(n.id)).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    _notesById
+      ..removeWhere((id, _) => !incoming.containsKey(id))
+      ..addAll(incoming);
+
+    final fresh = _notesPrimed ? added.map((n) => n.id).toList() : <String>[];
+    _notesPrimed = true;
+    _afterSnapshot(fresh);
+  }
+
+  void _afterSnapshot(List<String> freshIds) {
+    final wasEmpty = _queue.isEmpty;
+    setState(() {
+      _reconcileQueue();
+      for (final id in freshIds) {
+        if (!_fresh.contains(id)) _fresh.add(id);
+      }
+    });
+
+    if (_queue.isEmpty) {
+      _timer?.cancel();
+      return;
     }
-    _notesById.removeWhere((id, _) => !incomingIds.contains(id));
-    _reconcileQueue();
+    if (wasEmpty) {
+      // First content (or first upload on an empty album): start playing.
+      _slideStartedAt = DateTime.now();
+      if (freshIds.isNotEmpty) {
+        _advance();
+      } else {
+        _scheduleCurrent();
+      }
+      return;
+    }
+    if (freshIds.isNotEmpty) _onFreshArrived();
   }
 
   void _reconcileQueue() {
     final allowedIds = <String>{..._mediaById.keys, ..._notesById.keys};
+    final currentId = _queue.isEmpty
+        ? null
+        : _queue[_index.clamp(0, _queue.length - 1)].id;
+
+    // Refresh items whose data changed (caption, status...).
+    for (var i = 0; i < _queue.length; i++) {
+      final item = _queue[i];
+      if (item.kind == _SlideKind.media && _mediaById[item.id] != null) {
+        _queue[i] = _SlideContent.media(_mediaById[item.id]!);
+      } else if (item.kind == _SlideKind.note && _notesById[item.id] != null) {
+        _queue[i] = _SlideContent.note(_notesById[item.id]!);
+      }
+    }
 
     // Remove items that no longer exist / no longer match filters.
     _queue.removeWhere((item) => !allowedIds.contains(item.id));
+    _fresh.removeWhere((id) => !allowedIds.contains(id));
+
+    // Keep showing the same slide when others are added or removed.
+    if (currentId != null) {
+      final kept = _queue.indexWhere((q) => q.id == currentId);
+      if (kept >= 0) _index = kept;
+    }
 
     final queuedIds = _queue.map((e) => e.id).toSet();
 
@@ -550,11 +762,17 @@ class _SlideItem extends StatelessWidget {
     required this.item,
     required this.textColor,
     required this.showCaptions,
+    required this.muted,
+    required this.onVideoEnded,
   });
 
   final _SlideContent item;
   final Color textColor;
   final bool showCaptions;
+  final bool muted;
+
+  /// Called when a video finishes, or when a file cannot be loaded (skip).
+  final VoidCallback onVideoEnded;
 
   @override
   Widget build(BuildContext context) {
@@ -585,11 +803,34 @@ class _SlideItem extends StatelessWidget {
     final media = item.media!;
 
     if (media.type == 'photo') {
-      return CachedNetworkImage(
-        imageUrl: media.fileUrl,
-        fit: BoxFit.contain,
-        placeholder: (_, __) =>
-            const Center(child: CircularProgressIndicator()),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          CachedNetworkImage(
+            imageUrl: media.fileUrl,
+            fit: BoxFit.contain,
+            placeholder: (_, __) =>
+                const Center(child: CircularProgressIndicator()),
+            errorWidget: (_, __, ___) => _BrokenSlide(onSkip: onVideoEnded),
+          ),
+          if (showCaptions && (media.caption ?? '').trim().isNotEmpty)
+            _Caption(text: media.caption!.trim(), color: textColor),
+        ],
+      );
+    }
+
+    if (media.type == 'video') {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _VideoSlide(
+            url: media.fileUrl,
+            muted: muted,
+            onEnded: onVideoEnded,
+          ),
+          if (showCaptions && (media.caption ?? '').trim().isNotEmpty)
+            _Caption(text: media.caption!.trim(), color: textColor),
+        ],
       );
     }
 
@@ -660,4 +901,273 @@ class _SlideContent {
 
   factory _SlideContent.note(MemoryNote note) =>
       _SlideContent._(kind: _SlideKind.note, note: note);
+}
+
+/// Plays a video once (autoplay), then calls [onEnded]. Browsers only allow
+/// autoplay without sound, so it starts muted; the HUD toggles sound.
+class _VideoSlide extends StatefulWidget {
+  const _VideoSlide({
+    required this.url,
+    required this.muted,
+    required this.onEnded,
+  });
+
+  final String url;
+  final bool muted;
+  final VoidCallback onEnded;
+
+  @override
+  State<_VideoSlide> createState() => _VideoSlideState();
+}
+
+class _VideoSlideState extends State<_VideoSlide> {
+  late final VideoPlayerController _controller =
+      VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  bool _ready = false;
+  bool _failed = false;
+  bool _ended = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onTick);
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      await _controller.initialize();
+      await _controller.setLooping(false);
+      await _controller.setVolume(widget.muted ? 0 : 1);
+      if (!mounted) return;
+      setState(() => _ready = true);
+      await _controller.play();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _failed = true);
+    }
+  }
+
+  void _onTick() {
+    final v = _controller.value;
+    if (v.hasError && !_failed) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    if (_ended || !v.isInitialized || v.duration == Duration.zero) return;
+    final done =
+        !v.isPlaying &&
+        v.position >= v.duration - const Duration(milliseconds: 250);
+    if (done) {
+      _ended = true;
+      widget.onEnded();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _VideoSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.muted != widget.muted && _ready) {
+      _controller.setVolume(widget.muted ? 0 : 1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onTick);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return _BrokenSlide(onSkip: widget.onEnded);
+    if (!_ready) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
+    }
+    return Center(
+      child: AspectRatio(
+        aspectRatio: _controller.value.aspectRatio == 0
+            ? 16 / 9
+            : _controller.value.aspectRatio,
+        child: VideoPlayer(_controller),
+      ),
+    );
+  }
+}
+
+/// A file that cannot be loaded: show briefly, then move on.
+class _BrokenSlide extends StatefulWidget {
+  const _BrokenSlide({required this.onSkip});
+
+  final VoidCallback onSkip;
+
+  @override
+  State<_BrokenSlide> createState() => _BrokenSlideState();
+}
+
+class _BrokenSlideState extends State<_BrokenSlide> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 1200), widget.onSkip);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Icon(
+        Icons.image_not_supported_outlined,
+        color: Colors.white24,
+        size: 64,
+      ),
+    );
+  }
+}
+
+class _Caption extends StatelessWidget {
+  const _Caption({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 140,
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 760),
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(.45),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "NEW" tag for content uploaded while the display is open.
+class _NewBadge extends StatelessWidget {
+  const _NewBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutBack,
+      builder: (context, t, child) => Transform.scale(
+        scale: t,
+        alignment: Alignment.topLeft,
+        child: child,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFF77CC3E),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 16)],
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 18),
+            SizedBox(width: 6),
+            Text(
+              '¡NUEVO!',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pulsing indicator: green when the live channel is connected.
+class _LiveDot extends StatefulWidget {
+  const _LiveDot({required this.live});
+
+  final bool live;
+
+  @override
+  State<_LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<_LiveDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.live
+        ? const Color(0xFF5EC47E)
+        : const Color(0xFFE08832);
+    return Tooltip(
+      message: widget.live
+          ? 'En vivo: lo nuevo aparece al instante'
+          : 'Reconectando: revisando cada pocos segundos',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FadeTransition(
+            opacity: Tween(begin: 0.35, end: 1.0).animate(_c),
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'EN VIVO',
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

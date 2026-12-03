@@ -516,7 +516,6 @@ class _Handle extends StatelessWidget {
         shape: BoxShape.circle,
         color: Colors.white,
         border: Border.all(color: Colors.black.withOpacity(0.18)),
-        boxShadow: const [BoxShadow(color: Color(0x20000000), blurRadius: 8)],
       ),
       child: Center(
         child: Container(

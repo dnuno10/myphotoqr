@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/supabase_client.dart';
 import '../../services/auth_service.dart';
+import '../ui/forever_style.dart';
 import 'logo_mark.dart';
 
 enum ShellSection { dashboard, albums, memories, create, subscription, pricing }
@@ -13,7 +14,7 @@ class AppShell extends StatelessWidget {
   final ShellSection current;
   final Widget child;
 
-  static const _bg = Color(0xFFFAFAFB);
+  static const _bg = Colors.white;
 
   Future<void> _signOut(BuildContext context) async {
     await AuthService().signOut();
@@ -39,6 +40,16 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Theme(
+      data: fvTheme(Theme.of(context)),
+      child: DefaultTextStyle.merge(
+        style: fvFont(size: 15),
+        child: Builder(builder: _buildShell),
+      ),
+    );
+  }
+
+  Widget _buildShell(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 900;
@@ -58,9 +69,9 @@ class AppShell extends StatelessWidget {
                 children: [
                   const LogoMark(size: 30),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     'MyPhotoQR',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                    style: fvFont(size: 18, weight: FontWeight.w700),
                   ),
                 ],
               ),
@@ -119,7 +130,7 @@ class _Sidebar extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(right: BorderSide(color: Color(0xFFEDEDF1))),
+        border: Border(right: BorderSide(color: FvColors.line)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 18),
       child: Column(
@@ -134,16 +145,15 @@ class _Sidebar extends StatelessWidget {
                   onTap: () => onSelect(ShellSection.dashboard),
                 ),
                 const SizedBox(width: 10),
-                const Flexible(
+                Flexible(
                   child: Text(
                     'MyPhotoQR',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: Color(0xFF15151A),
+                    style: fvFont(
+                      size: 21,
+                      weight: FontWeight.w600,
+                      letterSpacing: -0.5,
                     ),
                   ),
                 ),
@@ -200,7 +210,7 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-class _NavItem extends StatelessWidget {
+class _NavItem extends StatefulWidget {
   const _NavItem({
     required this.icon,
     required this.label,
@@ -214,42 +224,70 @@ class _NavItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    final color = active ? const Color(0xFF15151A) : const Color(0xFF6A6A74);
+    final active = widget.active;
+    final fg = active ? Colors.white : FvColors.ink;
+    final bg = active
+        ? FvColors.ink
+        : (_hover ? FvColors.soft : Colors.transparent);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: active ? const Color(0xFFF3F4F6) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () {
             final scaffold = Scaffold.maybeOf(context);
             if (scaffold?.hasDrawer ?? false) {
               if (scaffold!.isDrawerOpen) Navigator.of(context).pop();
             }
-            onTap();
+            widget.onTap();
           },
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
             height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.only(left: _hover && !active ? 18 : 14),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Row(
               children: [
-                Icon(icon, size: 22, color: color),
+                Icon(widget.icon, size: 21, color: fg),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
-                    label,
+                    widget.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: color,
+                    style: fvFont(
+                      size: 15.5,
+                      weight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: fg,
                     ),
                   ),
                 ),
+                if (active)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(right: 14),
+                    decoration: BoxDecoration(
+                      color: FvColors.lime,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -285,14 +323,10 @@ class _UserChip extends StatelessWidget {
 
     final avatar = CircleAvatar(
       radius: 20,
-      backgroundColor: const Color(0xFF15151A),
+      backgroundColor: FvColors.indigo,
       child: Text(
         initials,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-        ),
+        style: fvFont(size: 13.5, weight: FontWeight.w700, color: Colors.white),
       ),
     );
 
@@ -300,6 +334,7 @@ class _UserChip extends StatelessWidget {
       tooltip: 'Account',
       offset: const Offset(0, 48),
       color: Colors.white,
+      elevation: 0,
       onSelected: (value) async {
         if (value == 'signout') {
           await AuthService().signOut();
@@ -322,11 +357,7 @@ class _UserChip extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF15151A),
-                    ),
+                    style: fvFont(size: 15, weight: FontWeight.w600),
                   ),
                 ),
                 const SizedBox(width: 6),

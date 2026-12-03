@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'forever_style.dart';
+
 enum ToastType { success, error, info }
 
 extension AppSnackbars on BuildContext {
@@ -144,15 +146,8 @@ class _TopRightToast extends StatelessWidget {
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE5E5EA)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.10),
-                blurRadius: 26,
-                offset: const Offset(0, 14),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _accent, width: 1.4),
           ),
           child: Row(
             children: [
@@ -160,20 +155,19 @@ class _TopRightToast extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: _accent.withOpacity(0.11),
-                  shape: BoxShape.circle,
+                  color: _accent,
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(_icon, color: _accent, size: 19),
+                child: Icon(_icon, color: Colors.white, size: 19),
               ),
               const SizedBox(width: 11),
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF17171C),
+                  style: fvFont(
+                    size: 14.5,
+                    height: 1.3,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),

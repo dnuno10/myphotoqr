@@ -14,7 +14,8 @@ class ErrorView extends StatelessWidget {
       child: SaasSurface(
         constraints: const BoxConstraints(maxWidth: 520),
         margin: const EdgeInsets.all(20),
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(28),
+        radius: 26,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -22,7 +23,11 @@ class ErrorView extends StatelessWidget {
             const SizedBox(height: 10),
             const Text(
               'Something went wrong',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.5,
+              ),
             ),
             const SizedBox(height: 8),
             Text(message, textAlign: TextAlign.center),

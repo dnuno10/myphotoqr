@@ -281,8 +281,14 @@ class _ChipState extends State<_Chip> {
           decoration: BoxDecoration(
             color: widget.active
                 ? widget.color
-                : (_hover ? Colors.white : const Color(0xFFE6E6E8)),
+                : (_hover ? FvColors.soft : Colors.white),
             borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: widget.active
+                  ? widget.color
+                  : (_hover ? FvColors.ink : FvColors.line),
+              width: 1.2,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -472,7 +478,7 @@ class _TimelineItem extends StatelessWidget {
                 ),
                 if (!isLast)
                   Expanded(
-                    child: Container(width: 2, color: const Color(0xFFDADADF)),
+                    child: Container(width: 2, color: FvColors.line),
                   ),
               ],
             ),
@@ -568,9 +574,6 @@ class _PhotoStack extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 10),
-                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: CachedNetworkImage(
@@ -842,13 +845,10 @@ class _RecapPhotoState extends State<_RecapPhoto> {
         transform: Matrix4.translationValues(0, _hover ? -4 : 0, 0),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(_hover ? 0.2 : 0),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          border: Border.all(
+            color: _hover ? FvColors.ink : Colors.transparent,
+            width: 1.4,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: AnimatedScale(
@@ -859,7 +859,7 @@ class _RecapPhotoState extends State<_RecapPhoto> {
             imageUrl: widget.photo.url,
             fit: BoxFit.cover,
             errorWidget: (_, __, ___) =>
-                const ColoredBox(color: Color(0xFFE6E6E8)),
+                const ColoredBox(color: FvColors.soft),
           ),
         ),
       ),

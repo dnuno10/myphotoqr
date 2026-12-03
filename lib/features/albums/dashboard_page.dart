@@ -4,14 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/plans.dart';
 import '../../models/album.dart';
 import '../../services/album_service.dart';
+import '../../shared/ui/forever_style.dart';
 import '../../shared/ui/safe_user_messages.dart';
 import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/error_view.dart';
 import '../../shared/widgets/loading_view.dart';
 import 'album_card.dart';
-
-const _ink = Color(0xFF15151A);
-const _pink = Color(0xFFE11D48);
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -36,7 +34,7 @@ class _DashboardPageState extends State<DashboardPage> {
     if (ctx == null) return;
     Scrollable.ensureVisible(
       ctx,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
     );
   }
@@ -63,52 +61,47 @@ class _DashboardPageState extends State<DashboardPage> {
 
           final albums = snapshot.data ?? [];
 
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxWidth < 760;
-              final wide = constraints.maxWidth >= 1080;
-              final gutter = compact ? 16.0 : 32.0;
-
-              return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 32),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1240),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Hero(
-                          compact: compact,
-                          hasAlbums: albums.isNotEmpty,
-                          onCreate: () => context.go('/create'),
-                          onWatch: _scrollToHowItWorks,
-                        ),
-                        const SizedBox(height: 20),
-                        _StatsRow(albums: albums, compact: compact),
-                        const SizedBox(height: 20),
-                        if (albums.isNotEmpty) ...[
-                          _RecentAlbums(albums: albums),
-                          const SizedBox(height: 20),
-                        ],
-                        _twoColumn(
-                          wide: wide,
-                          flex: const [11, 10],
-                          children: const [_PromoCard(), _WhyChoose()],
-                        ),
-                        const SizedBox(height: 20),
-                        _twoColumn(
-                          wide: wide,
-                          flex: const [11, 10],
-                          children: [
-                            const _PopularEvents(),
-                            _HowItWorks(key: _howItWorksKey),
-                          ],
-                        ),
-                      ],
-                    ),
+          return FvPage(
+            builder: (context, wide) {
+              final large = MediaQuery.sizeOf(context).width >= 1280;
+              return [
+                const FvReveal(child: FvEyebrow('Welcome to MyPhotoQR 👋')),
+                const SizedBox(height: 28),
+                FvReveal(
+                  delay: 80,
+                  child: _Hero(
+                    wide: wide,
+                    hasAlbums: albums.isNotEmpty,
+                    onCreate: () => context.go('/create'),
+                    onWatch: _scrollToHowItWorks,
                   ),
                 ),
-              );
+                const SizedBox(height: 36),
+                _StatsRow(albums: albums),
+                const SizedBox(height: 56),
+                if (albums.isNotEmpty) ...[
+                  _RecentAlbums(albums: albums),
+                  const SizedBox(height: 56),
+                ],
+                const FvReveal(delay: 200, child: FvEyebrow('Plans')),
+                const SizedBox(height: 20),
+                _twoColumn(
+                  wide: large,
+                  children: const [
+                    FvReveal(delay: 240, child: _PromoCard()),
+                    FvReveal(delay: 300, child: _WhyChoose()),
+                  ],
+                ),
+                const SizedBox(height: 56),
+                const FvReveal(delay: 200, child: FvEyebrow('Get started')),
+                const SizedBox(height: 20),
+                const FvReveal(delay: 240, child: _PopularEvents()),
+                const SizedBox(height: 20),
+                FvReveal(
+                  delay: 300,
+                  child: _HowItWorks(key: _howItWorksKey),
+                ),
+              ];
             },
           );
         },
@@ -117,37 +110,37 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-Widget _twoColumn({
-  required bool wide,
-  required List<int> flex,
-  required List<Widget> children,
-}) {
+Widget _twoColumn({required bool wide, required List<Widget> children}) {
   if (!wide) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [children[0], const SizedBox(height: 20), children[1]],
+      children: [children[0], const SizedBox(height: 18), children[1]],
     );
   }
 
+  // No IntrinsicHeight: children use LayoutBuilder.
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(flex: flex[0], child: children[0]),
-      const SizedBox(width: 20),
-      Expanded(flex: flex[1], child: children[1]),
+      Expanded(child: children[0]),
+      const SizedBox(width: 18),
+      Expanded(child: children[1]),
     ],
   );
 }
 
+// ---------------------------------------------------------------------------
+// Hero
+
 class _Hero extends StatelessWidget {
   const _Hero({
-    required this.compact,
+    required this.wide,
     required this.hasAlbums,
     required this.onCreate,
     required this.onWatch,
   });
 
-  final bool compact;
+  final bool wide;
   final bool hasAlbums;
   final VoidCallback onCreate;
   final VoidCallback onWatch;
@@ -155,152 +148,104 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = hasAlbums
-        ? 'Manage every event\nfrom one place.'
-        : 'Create your first QR album\nand start collecting memories.';
+        ? 'Manage every event from one place.'
+        : 'Create your first QR album and start collecting memories.';
 
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'WELCOME TO MYPHOTOQR 👋',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: Color(0xFF6A6A74),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(
           title,
-          style: TextStyle(
-            fontSize: compact ? 28 : 40,
-            height: 1.08,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -1.2,
-            color: _ink,
+          style: fvFont(
+            size: wide ? 56 : 38,
+            weight: FontWeight.w500,
+            height: 1.12,
+            letterSpacing: wide ? -1.6 : -1,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: const Text(
-            'Turn any event into a shared photo experience. Create your album, '
-            'get a QR code, share it with your guests, and collect photos, '
-            'videos and messages — all in one place.',
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.5,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF6A6A74),
-            ),
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Text(
+            'Turn any event into a shared photo experience. Create your '
+            'album, get a QR code, share it with your guests, and collect '
+            'photos, videos and messages, all in one place.',
+            style: fvFont(size: 18, color: FvColors.muted, height: 1.5),
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 28),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
             SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: onCreate,
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Create album'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0B0B10),
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
+              width: 220,
+              child: FvSolidButton(label: 'Create album', onTap: onCreate),
             ),
-            SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: onWatch,
-                icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                label: const Text('Watch how it works'),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
+            FvOutlineButton(
+              label: 'How it works',
+              icon: Icons.play_arrow_rounded,
+              onTap: onWatch,
             ),
           ],
         ),
       ],
     );
 
-    if (compact) {
+    final image = _HeroImage(height: wide ? 380 : 220);
+
+    if (!wide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(padding: const EdgeInsets.only(top: 8), child: copy),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Image.asset('assets/img/dashboard.png', fit: BoxFit.cover),
-          ),
-        ],
+        children: [copy, const SizedBox(height: 28), image],
       );
     }
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 380),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FractionallySizedBox(
-                widthFactor: 0.62,
-                heightFactor: 1,
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (rect) => const LinearGradient(
-                    colors: [Colors.transparent, Colors.black],
-                    stops: [0.0, 0.32],
-                  ).createShader(rect),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: Image.asset(
-                      'assets/img/dashboard.png',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(flex: 11, child: copy),
+        const SizedBox(width: 36),
+        Expanded(flex: 9, child: image),
+      ],
+    );
+  }
+}
+
+class _HeroImage extends StatelessWidget {
+  const _HeroImage({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return FvHoverCard(
+      color: FvColors.soft,
+      builder: (hover) => SizedBox(
+        height: height,
+        child: AnimatedScale(
+          scale: hover ? 1.04 : 1,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeOutCubic,
+          child: Image.asset(
+            'assets/img/dashboard.png',
+            fit: BoxFit.cover,
+            width: double.infinity,
+            alignment: Alignment.centerRight,
           ),
-          Row(
-            children: [
-              Expanded(
-                flex: 58,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: copy,
-                ),
-              ),
-              const Expanded(flex: 42, child: SizedBox.shrink()),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
+// ---------------------------------------------------------------------------
+// Metrics
+
 class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.albums, required this.compact});
+  const _StatsRow({required this.albums});
 
   final List<Album> albums;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -311,132 +256,47 @@ class _StatsRow extends StatelessWidget {
     );
     final active = albums.where((a) => a.status == 'active').length;
 
-    final cards = [
-      _StatCard(
-        icon: Icons.image_outlined,
-        tint: const Color(0xFFE8F0FE),
-        iconColor: const Color(0xFF3B82F6),
-        title: 'Active albums',
-        value: '$active',
-        caption: active == 0 ? 'Create your first album' : 'Ready for guests',
-      ),
-      _StatCard(
-        icon: Icons.cloud_upload_rounded,
-        tint: const Color(0xFFE7F7EC),
-        iconColor: const Color(0xFF22C55E),
-        title: 'Total uploads',
-        value: '$uploads',
-        caption: 'Photos, videos and messages',
-      ),
-      _StatCard(
-        icon: Icons.perm_media_outlined,
-        tint: const Color(0xFFF1EAFE),
-        iconColor: const Color(0xFF8B5CF6),
-        title: 'Photos & videos',
-        value: '$media',
-        caption: 'Your memories are safe',
-      ),
-      _StatCard(
-        icon: Icons.workspace_premium_outlined,
-        tint: const Color(0xFFFDE8EE),
-        iconColor: const Color(0xFFE11D48),
-        title: 'Plan',
-        value: 'Pay per album',
-        caption: 'From ${Plans.basic.priceLabel} per album',
-        smallValue: true,
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 1000
-            ? 4
-            : constraints.maxWidth >= 560
-            ? 2
-            : 1;
-        const gap = 16.0;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [for (final c in cards) SizedBox(width: width, child: c)],
-        );
-      },
+    return FvGridRow(
+      children: [
+        FvMetricCard(
+          label: 'Active albums',
+          icon: Icons.photo_library_outlined,
+          color: FvColors.blue,
+          value: active.toDouble(),
+          caption: active == 0 ? 'Create your first album' : 'Ready for guests',
+          onTap: () => context.go('/albums'),
+        ),
+        FvMetricCard(
+          label: 'Uploads',
+          icon: Icons.cloud_upload_outlined,
+          color: FvColors.green,
+          value: uploads.toDouble(),
+          caption: 'photos, videos and messages',
+        ),
+        FvMetricCard(
+          label: 'Photos & videos',
+          icon: Icons.perm_media_outlined,
+          color: FvColors.orange,
+          value: media.toDouble(),
+          caption: 'your memories are safe',
+        ),
+        FvMetricCard(
+          label: 'Plans from',
+          icon: Icons.sell_outlined,
+          color: FvColors.charcoal,
+          value: Plans.basic.price,
+          prefix: '\$',
+          decimals: 2,
+          caption: 'one-time payment per album',
+          onTap: () => context.go('/pricing'),
+        ),
+      ],
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.tint,
-    required this.iconColor,
-    required this.title,
-    required this.value,
-    required this.caption,
-    this.smallValue = false,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color iconColor;
-  final String title;
-  final String value;
-  final String caption;
-  final bool smallValue;
-
-  @override
-  Widget build(BuildContext context) {
-    return DashCard(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Icon(icon, color: iconColor, size: 34),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF52525B),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: smallValue ? 22 : 30,
-                    height: 1.15,
-                    fontWeight: FontWeight.w900,
-                    color: _ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF8A8A94),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ---------------------------------------------------------------------------
+// Recent albums
 
 class _RecentAlbums extends StatelessWidget {
   const _RecentAlbums({required this.albums});
@@ -447,40 +307,28 @@ class _RecentAlbums extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = albums.take(3).toList();
 
-    return DashCard(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FvReveal(
+          delay: 180,
+          child: Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Your albums',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.go('/albums'),
-                child: const Text('View all'),
-              ),
+              const FvEyebrow('Your albums'),
+              const Spacer(),
+              FvLink(label: 'View all', onTap: () => context.go('/albums')),
             ],
           ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              return AlbumGrid(albums: shown);
-            },
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        AlbumGrid(albums: shown),
+      ],
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Promo + features
 
 class _PromoCard extends StatelessWidget {
   const _PromoCard();
@@ -494,151 +342,123 @@ class _PromoCard extends StatelessWidget {
       'One-time payment',
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFFBCFDB)),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFF5F7), Color(0xFFFFE7EE)],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.auto_awesome_rounded, size: 15, color: _pink),
-              SizedBox(width: 6),
-              Text(
-                'LIMITED TIME OFFER',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                  color: _pink,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text.rich(
-            TextSpan(
+    return FvHoverCard(
+      color: FvColors.blue,
+      onTap: () => context.go('/create'),
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                const TextSpan(text: 'Create a '),
-                const TextSpan(
-                  text: 'QR album',
-                  style: TextStyle(color: Color(0xFF9F1239)),
+                Text(
+                  'Limited time offer',
+                  style: fvFont(
+                    size: 22,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
-                const TextSpan(text: ' for just '),
-                TextSpan(
-                  text: Plans.basic.priceLabel,
-                  style: const TextStyle(color: _pink),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '60% OFF',
+                    style: fvFont(
+                      size: 13,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ],
             ),
-            style: const TextStyle(
-              fontSize: 32,
-              height: 1.12,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.9,
-              color: Color(0xFF1B1B1F),
+            const SizedBox(height: 6),
+            Text(
+              'Create a QR album for your next event.',
+              style: fvFont(size: 16, color: Colors.white.withOpacity(0.78)),
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Text(
-                '\$25',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  decoration: TextDecoration.lineThrough,
-                  color: Colors.black.withOpacity(0.35),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDD5E0),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  '60% OFF',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: _pink,
+            const SizedBox(height: 26),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      Plans.basic.priceLabel,
+                      style: fvBigNumber().copyWith(height: 1),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'One-time payment. No subscription. No hidden fees.',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF3F3F46),
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '\$25',
+                    style: fvFont(
+                      size: 22,
+                      color: Colors.white.withOpacity(0.6),
+                    ).copyWith(decoration: TextDecoration.lineThrough),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Text(
+                    'USD / album',
+                    style: fvFont(
+                      size: 15,
+                      color: Colors.white.withOpacity(0.78),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 24,
-            runSpacing: 10,
-            children: [
-              for (final b in bullets)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+            const SizedBox(height: 10),
+            Text(
+              'One-time payment. No hidden fees.',
+              style: fvFont(size: 16, color: Colors.white.withOpacity(0.9)),
+            ),
+            const SizedBox(height: 22),
+            for (final b in bullets)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
                   children: [
                     const Icon(
-                      Icons.check_circle_rounded,
+                      Icons.check_rounded,
                       size: 20,
-                      color: _pink,
+                      color: Colors.white,
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: Text(
                         b,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF3F3F46),
-                        ),
+                        style: fvFont(size: 16, color: Colors.white),
                       ),
                     ),
                   ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: () => context.go('/create'),
-              icon: const Icon(Icons.diamond_outlined, size: 20),
-              label: Text('Create album now for ${Plans.basic.priceLabel}'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0B0B10),
-                textStyle: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
               ),
+            const SizedBox(height: 16),
+            FvSolidButton(
+              label: 'Create album now for ${Plans.basic.priceLabel}',
+              hover: hover,
+              background: Colors.white,
+              foreground: FvColors.blue,
+              onTap: () => context.go('/create'),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -652,128 +472,154 @@ class _WhyChoose extends StatelessWidget {
     const items = [
       (
         Icons.qr_code_2_rounded,
-        Color(0xFFFDE8EE),
-        Color(0xFFE11D48),
+        FvColors.blue,
         'QR code sharing',
         'Easy for guests to join',
       ),
       (
         Icons.shield_outlined,
-        Color(0xFFE0F2FE),
-        Color(0xFF0284C7),
+        FvColors.green,
         'Moderation tools',
         'Approve, hide or auto-approve',
       ),
       (
-        Icons.cloud_upload_rounded,
-        Color(0xFFE7F7EC),
-        Color(0xFF22C55E),
+        Icons.cloud_upload_outlined,
+        FvColors.orange,
         'Guest uploads',
         'Photos, videos and messages',
       ),
       (
         Icons.download_rounded,
-        Color(0xFFFFF1DB),
-        Color(0xFFF59E0B),
+        FvColors.charcoal,
         'ZIP export',
         'Download all photos and videos',
       ),
       (
         Icons.slideshow_rounded,
-        Color(0xFFF1EAFE),
-        Color(0xFF8B5CF6),
+        FvColors.indigo,
         'Live slideshow',
-        'View on any screen',
+        'Updates in real time on any screen',
       ),
       (
         Icons.palette_outlined,
-        Color(0xFFFDE8EE),
-        Color(0xFFE11D48),
+        FvColors.lime,
         'Customizable album',
         'Personalize with your own style',
       ),
       (
         Icons.lock_outline_rounded,
-        Color(0xFFFFF1DB),
-        Color(0xFFF59E0B),
+        FvColors.blue,
         'Privacy controls',
         'Keep your memories safe',
       ),
       (
         Icons.headset_mic_outlined,
-        Color(0xFFE0F2FE),
-        Color(0xFF0284C7),
+        FvColors.green,
         'Email support',
         'Get help within 24–48 hours',
       ),
     ];
 
-    return DashCard(
-      padding: const EdgeInsets.all(26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Why choose MyPhotoQR?',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: _ink,
+    return FvHoverCard(
+      color: Colors.white,
+      borderColor: FvColors.line,
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FvSectionHeader(
+              title: 'Why choose MyPhotoQR?',
+              subtitle:
+                  'Everything you need for a seamless photo sharing '
+                  'experience.',
             ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Everything you need for a seamless photo sharing experience.',
-            style: TextStyle(fontSize: 14.5, color: Color(0xFF6A6A74)),
-          ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final twoCols = constraints.maxWidth >= 460;
-              final width = twoCols
-                  ? (constraints.maxWidth - 16) / 2
-                  : constraints.maxWidth;
+            const SizedBox(height: 24),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 460;
+                final width = twoCols
+                    ? (constraints.maxWidth - 18) / 2
+                    : constraints.maxWidth;
 
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  for (final it in items)
-                    SizedBox(
-                      width: width,
-                      child: Row(
-                        children: [
-                          Icon(it.$1, color: it.$3, size: 28),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  it.$4,
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: _ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  it.$5,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF6A6A74),
-                                  ),
-                                ),
-                              ],
-                            ),
+                return Wrap(
+                  spacing: 18,
+                  runSpacing: 18,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      SizedBox(
+                        width: width,
+                        child: FvReveal(
+                          delay: 320 + i * 45,
+                          offset: 8,
+                          child: _FeatureRow(
+                            icon: items[i].$1,
+                            color: items[i].$2,
+                            title: items[i].$3,
+                            subtitle: items[i].$4,
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatefulWidget {
+  const _FeatureRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+
+  @override
+  State<_FeatureRow> createState() => _FeatureRowState();
+}
+
+class _FeatureRowState extends State<_FeatureRow> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Row(
+        children: [
+          AnimatedScale(
+            scale: _hover ? 1.1 : 1,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            child: FvIconTile(icon: widget.icon, color: widget.color),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.title,
+                  style: fvFont(size: 16, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.subtitle,
+                  style: fvFont(size: 14, color: FvColors.muted),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -781,100 +627,104 @@ class _WhyChoose extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Event types + steps
+
 class _PopularEvents extends StatelessWidget {
   const _PopularEvents();
 
   @override
   Widget build(BuildContext context) {
     const events = [
-      ('wedding', 'Wedding', Icons.favorite_outline_rounded, Color(0xFF3B5BDB)),
-      ('birthday', 'Birthday', Icons.card_giftcard_rounded, Color(0xFFE11D48)),
+      ('wedding', 'Wedding', Icons.favorite_outline_rounded, FvColors.blue),
+      ('birthday', 'Birthday', Icons.card_giftcard_rounded, FvColors.orange),
       (
         'baby_shower',
         'Baby Shower',
         Icons.child_friendly_outlined,
-        Color(0xFF8B5CF6),
+        FvColors.indigo,
       ),
       (
         'anniversary',
         'Anniversary',
         Icons.favorite_border_rounded,
-        Color(0xFFE11D48),
+        FvColors.green,
       ),
-      ('graduation', 'Graduation', Icons.school_rounded, Color(0xFF2563EB)),
+      ('graduation', 'Graduation', Icons.school_outlined, FvColors.charcoal),
       (
         'corporate',
-        'Corporate Event',
-        Icons.business_center_rounded,
-        Color(0xFF92400E),
+        'Corporate',
+        Icons.business_center_outlined,
+        FvColors.lime,
       ),
     ];
 
-    return DashCard(
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Popular event types',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => context.go('/create'),
-                child: const Text('View all'),
-              ),
-            ],
-          ),
-          const Text(
-            'Start with a template designed for your special occasion.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6A6A74)),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final e in events)
-                InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => context.go('/create?type=${e.$1}'),
-                  child: Container(
-                    width: 112,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFEDEDF1)),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FvSectionHeader(
+          title: 'Popular event types',
+          subtitle: 'Start with a template designed for your occasion.',
+          action: FvLink(label: 'View all', onTap: () => context.go('/create')),
+        ),
+        const SizedBox(height: 20),
+        FvGridRow(
+          maxColumns: 6,
+          minItemWidth: 150,
+          baseDelay: 280,
+          children: [
+            for (final e in events)
+              FvHoverCard(
+                color: e.$4,
+                radius: 22,
+                onTap: () => context.go('/create?type=${e.$1}'),
+                builder: (hover) => SizedBox(
+                  height: 150,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(e.$3, color: e.$4, size: 30),
-                        const SizedBox(height: 10),
-                        Text(
-                          e.$2,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: _ink,
-                          ),
+                        AnimatedRotation(
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeOutBack,
+                          turns: hover ? -0.06 : 0,
+                          child: Icon(e.$3, color: Colors.white, size: 28),
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                e.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: fvFont(
+                                  size: 19,
+                                  weight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            AnimatedOpacity(
+                              duration: const Duration(milliseconds: 200),
+                              opacity: hover ? 1 : 0,
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
-            ],
-          ),
-        ],
-      ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -885,82 +735,92 @@ class _HowItWorks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const steps = [
-      (
-        Color(0xFFE11D48),
-        'Create your album',
-        'Add event details and customize',
-      ),
-      (Color(0xFF8B5CF6), 'Get your QR code', 'Share it with your guests'),
-      (
-        Color(0xFF2563EB),
-        'Collect memories',
-        'Guests upload photos, videos and messages',
-      ),
-      (Color(0xFF22C55E), 'Download & keep', 'Export everything anytime'),
+      ('Create your album', 'Add event details and customize'),
+      ('Get your QR code', 'Share it with your guests'),
+      ('Collect memories', 'Guests upload photos, videos and messages'),
+      ('Download & keep', 'Export everything anytime'),
     ];
 
-    return DashCard(
-      padding: const EdgeInsets.all(22),
+    return FvHoverCard(
+      color: Colors.white,
+      borderColor: FvColors.line,
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const FvSectionHeader(
+              title: 'How it works',
+              subtitle: 'Create. Share. Collect. Cherish.',
+            ),
+            const SizedBox(height: 24),
+            FvGridRow(
+              minItemWidth: 200,
+              baseDelay: 340,
+              children: [
+                for (var i = 0; i < steps.length; i++)
+                  _Step(
+                    index: i + 1,
+                    color: FvColors.cards[i % FvColors.cards.length],
+                    title: steps[i].$1,
+                    subtitle: steps[i].$2,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.index,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final int index;
+  final Color color;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: FvColors.soft,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'How it works',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: _ink,
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$index',
+              style: fvFont(
+                size: 17,
+                weight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
-          const Text(
-            'Create. Share. Collect. Cherish.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6A6A74)),
-          ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              for (var i = 0; i < steps.length; i++)
-                SizedBox(
-                  width: 120,
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: steps[i].$1,
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        steps[i].$2,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: _ink,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        steps[i].$3,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          height: 1.3,
-                          color: Color(0xFF8A8A94),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+          const SizedBox(height: 16),
+          Text(title, style: fvFont(size: 17, weight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: fvFont(size: 14.5, color: FvColors.muted, height: 1.4),
           ),
         ],
       ),

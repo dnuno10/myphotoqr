@@ -46,13 +46,6 @@ class _VideoLengthNoteState extends State<VideoLengthNote>
         decoration: BoxDecoration(
           color: _blue,
           borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: _blue.withOpacity(_hover ? 0.35 : 0.18),
-              blurRadius: _hover ? 26 : 14,
-              offset: Offset(0, _hover ? 12 : 6),
-            ),
-          ],
         ),
         child: Row(
           children: [

@@ -4,14 +4,16 @@ import 'package:go_router/go_router.dart';
 import '../../models/album.dart';
 import '../../shared/ui/color_utils.dart';
 import '../../shared/ui/event_icons.dart';
+import '../../shared/ui/forever_style.dart';
 
+/// Flat white panel with a thin border (pricing style, no shadows).
 class DashCard extends StatelessWidget {
   const DashCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding = const EdgeInsets.all(26),
     this.color = Colors.white,
-    this.borderColor = const Color(0xFFEDEDF1),
+    this.borderColor = FvColors.line,
   });
 
   final Widget child;
@@ -25,8 +27,8 @@ class DashCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: borderColor, width: 1.2),
       ),
       child: child,
     );
@@ -42,44 +44,47 @@ class AlbumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isProtected = album.guestAccessCodeEnabled;
-    final accent = (album.themeColor).toColorOr(const Color(0xFF6D28D9));
+    final accent = (album.themeColor).toColorOr(FvColors.indigo);
     final description = album.description?.trim();
+    final active = album.status.trim().toLowerCase() == 'active';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
+    return FvHoverCard(
+      color: Colors.white,
+      borderColor: FvColors.line,
       onTap: onTap,
-      child: DashCard(
-        padding: const EdgeInsets.all(18),
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  iconForEventType(album.eventType),
-                  size: 27,
-                  color: accent.mix(const Color(0xFF111116), 0.12),
+                AnimatedRotation(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutBack,
+                  turns: hover ? -0.04 : 0,
+                  child: FvIconTile(
+                    icon: iconForEventType(album.eventType),
+                    color: accent,
+                  ),
                 ),
                 const Spacer(),
                 _StatusPill(
                   text: _formatStatus(album.status),
-                  color: album.status == 'active'
-                      ? const Color(0xFF12B76A)
-                      : const Color(0xFF111827),
+                  color: active ? FvColors.green : FvColors.charcoal,
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             Text(
               album.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 23,
-                height: 1,
-                fontWeight: FontWeight.w900,
+              style: fvFont(
+                size: 24,
+                weight: FontWeight.w600,
+                height: 1.1,
                 letterSpacing: -0.6,
-                color: Color(0xFF15151A),
               ),
             ),
             const SizedBox(height: 8),
@@ -89,53 +94,59 @@ class AlbumCard extends StatelessWidget {
                   : description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.35,
-                fontWeight: FontWeight.w500,
-                color: Colors.black.withOpacity(0.45),
-              ),
+              style: fvFont(size: 15, color: FvColors.muted, height: 1.4),
             ),
             const Spacer(),
             Container(
-              padding: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.only(top: 14),
               decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Color(0xFFECECF0), width: 1),
-                ),
+                border: Border(top: BorderSide(color: FvColors.line)),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: _AlbumMiniStat(
                       label: 'Photos',
-                      value: album.totalPhotos.toString(),
+                      value: album.totalPhotos,
                     ),
                   ),
                   Expanded(
                     child: _AlbumMiniStat(
                       label: 'Videos',
-                      value: album.totalVideos.toString(),
+                      value: album.totalVideos,
                     ),
                   ),
                   Expanded(
                     child: _AlbumMiniStat(
                       label: 'Audios',
-                      value: album.totalAudios.toString(),
+                      value: album.totalAudios,
                     ),
                   ),
                   Expanded(
                     child: _AlbumMiniStat(
                       label: 'Notes',
-                      value: album.totalNotes.toString(),
+                      value: album.totalNotes,
                     ),
                   ),
                   if (isProtected)
-                    const Icon(
-                      Icons.lock_outline_rounded,
-                      size: 18,
-                      color: Color(0xFF15151A),
+                    const Tooltip(
+                      message: 'Protected with an access code',
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: FvColors.ink,
+                      ),
                     ),
+                  AnimatedPadding(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.only(left: hover ? 12 : 6),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 19,
+                      color: FvColors.ink,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -162,29 +173,29 @@ class _AlbumMiniStat extends StatelessWidget {
   const _AlbumMiniStat({required this.label, required this.value});
 
   final String label;
-  final String value;
+  final int value;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 19,
+        FvCountUp(
+          value: value.toDouble(),
+          style: fvFont(
+            size: 22,
+            weight: FontWeight.w500,
             height: 1,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF15151A),
+            letterSpacing: -0.6,
           ),
         ),
         const SizedBox(height: 5),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.black.withOpacity(0.42),
+          style: fvFont(
+            size: 13,
+            weight: FontWeight.w500,
+            color: FvColors.muted,
           ),
         ),
       ],
@@ -201,21 +212,14 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: color.withOpacity(0.14)),
+        color: color,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w800,
-          color: color,
-        ),
+        style: fvFont(size: 13, weight: FontWeight.w700, color: Colors.white),
       ),
     );
   }
@@ -231,18 +235,23 @@ class AlbumGrid extends StatelessWidget {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      clipBehavior: Clip.none,
+      padding: const EdgeInsets.only(top: 8),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 380,
-        mainAxisExtent: 236,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
+        maxCrossAxisExtent: 400,
+        mainAxisExtent: 262,
+        crossAxisSpacing: 18,
+        mainAxisSpacing: 18,
       ),
       itemCount: albums.length,
       itemBuilder: (context, index) {
         final album = albums[index];
-        return AlbumCard(
-          album: album,
-          onTap: () => context.go('/album/${album.id}'),
+        return FvReveal(
+          delay: 80 + (index % 9) * 60,
+          child: AlbumCard(
+            album: album,
+            onTap: () => context.go('/album/${album.id}'),
+          ),
         );
       },
     );

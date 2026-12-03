@@ -531,7 +531,7 @@ class _FeatureTable extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            color: const Color(0xFFF7F7F8),
+            color: FvColors.soft,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             child: Row(
               children: [
@@ -604,7 +604,7 @@ class _FeatureRowState extends State<_FeatureRow> {
             color: _hover ? widget.color.withOpacity(0.07) : Colors.white,
             border: widget.last
                 ? null
-                : const Border(bottom: BorderSide(color: Color(0xFFEEEEF0))),
+                : const Border(bottom: BorderSide(color: FvColors.line)),
           ),
           child: Row(
             children: [

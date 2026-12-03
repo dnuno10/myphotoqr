@@ -715,9 +715,9 @@ class _MemberRowState extends State<_MemberRow> {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _hover ? const Color(0xFFF7F7F8) : Colors.white,
+          color: _hover ? FvColors.soft : Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFEEEEF0)),
+          border: Border.all(color: _hover ? FvColors.ink : FvColors.line),
         ),
         child: Row(
           children: [

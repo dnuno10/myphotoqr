@@ -6,17 +6,15 @@ import '../../core/plans.dart';
 import '../../services/payment_service.dart';
 import '../../services/subscription_service.dart';
 import '../../shared/ui/color_fill.dart';
+import '../../shared/ui/forever_style.dart';
 import '../../shared/ui/safe_user_messages.dart';
 import '../../shared/widgets/app_dialogs.dart';
 import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/color_fill_picker.dart';
 
-const _ink = Color(0xFF15151A);
-const _muted = Color(0xFF6A6A74);
-const _line = Color(0xFFE5E7EB);
-const _pink = Color(0xFFEC4899);
-const _pinkStrong = Color(0xFFE11D48);
-const _pinkTint = Color(0xFFFDF2F8);
+const _ink = FvColors.ink;
+const _muted = FvColors.muted;
+const _line = FvColors.line;
 
 class CreateAlbumPage extends StatefulWidget {
   const CreateAlbumPage({
@@ -64,30 +62,30 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
   bool _alreadySubscribed = false;
 
   static const _eventTypes = [
-    ('wedding', 'Wedding', Icons.favorite_outline_rounded, Color(0xFF3B5BDB)),
-    ('birthday', 'Birthday', Icons.card_giftcard_rounded, Color(0xFFE11D48)),
+    ('wedding', 'Wedding', Icons.favorite_outline_rounded, FvColors.blue),
+    ('birthday', 'Birthday', Icons.card_giftcard_rounded, FvColors.orange),
     (
       'baby_shower',
       'Baby Shower',
       Icons.child_friendly_outlined,
-      Color(0xFF8B5CF6),
+      FvColors.indigo,
     ),
     (
       'anniversary',
       'Anniversary',
       Icons.favorite_border_rounded,
-      Color(0xFFE11D48),
+      FvColors.green,
     ),
-    ('graduation', 'Graduation', Icons.school_rounded, Color(0xFF2563EB)),
+    ('graduation', 'Graduation', Icons.school_outlined, FvColors.charcoal),
     (
       'corporate',
-      'Corporate Event',
-      Icons.business_center_rounded,
-      Color(0xFF92400E),
+      'Corporate',
+      Icons.business_center_outlined,
+      FvColors.lime,
     ),
-    ('party', 'Party', Icons.celebration_outlined, Color(0xFFF59E0B)),
-    ('travel', 'Travel', Icons.flight_takeoff_outlined, Color(0xFF0284C7)),
-    ('other', 'Other', Icons.photo_camera_outlined, Color(0xFF52525B)),
+    ('party', 'Party', Icons.celebration_outlined, FvColors.orange),
+    ('travel', 'Travel', Icons.flight_takeoff_outlined, FvColors.blue),
+    ('other', 'Other', Icons.photo_camera_outlined, FvColors.charcoal),
   ];
 
   @override
@@ -233,106 +231,183 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
   Widget build(BuildContext context) {
     return AppShell(
       current: ShellSection.create,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 1000;
-          final gutter = constraints.maxWidth < 600 ? 16.0 : 32.0;
+      child: ColoredBox(
+        color: Colors.white,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 1080;
+            final big = constraints.maxWidth >= 900;
+            final gutter = big ? 48.0 : 20.0;
 
-          final formSections = Form(
-            key: _formKey,
-            child: Column(
+            final header = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _detailsSection(),
-                const SizedBox(height: 20),
-                _styleSection(),
-                const SizedBox(height: 20),
-                _privacySection(),
+                const FvReveal(child: FvEyebrow('Create album')),
+                const SizedBox(height: 28),
+                FvReveal(
+                  delay: 80,
+                  child: FvPageHeader(
+                    wide: big,
+                    title: 'Create a new album.',
+                    lead:
+                        'Set up your event in a few steps. You get a link and '
+                        'a QR code right after checkout, and your guests '
+                        'upload without installing anything.',
+                  ),
+                ),
+                const SizedBox(height: 36),
               ],
-            ),
-          );
+            );
 
-          final summary = _SummaryPanel(
-            plan: _plan,
-            subscribe: _subscribe,
-            interval: _interval,
-            alreadySubscribed: _alreadySubscribed,
-            loading: _loading,
-            onPlanChanged: _setPlan,
-            onSubscribeChanged: (v) => setState(() => _subscribe = v),
-            onIntervalChanged: (v) => setState(() {
-              _interval = v;
-              _subscribe = true;
-            }),
-          );
-
-          final payBar = _PayBar(
-            plan: _plan,
-            subscribe: _subscribe && !_alreadySubscribed,
-            interval: _interval,
-            loading: _loading,
-            onCreate: _continueToPayment,
-          );
-
-          if (wide) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            final formSections = Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: formSections,
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  SizedBox(
-                    width: 380,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: summary,
-                          ),
-                        ),
-                        payBar,
-                      ],
-                    ),
-                  ),
+                  FvReveal(delay: 140, child: _eventTypeSection()),
+                  const SizedBox(height: 18),
+                  FvReveal(delay: 200, child: _detailsSection()),
+                  const SizedBox(height: 18),
+                  FvReveal(delay: 260, child: _styleSection()),
+                  const SizedBox(height: 18),
+                  FvReveal(delay: 320, child: _privacySection()),
                 ],
               ),
             );
-          }
 
-          return Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      summary,
-                      const SizedBox(height: 20),
-                      formSections,
-                    ],
+            final summary = FvReveal(
+              delay: 200,
+              child: _SummaryPanel(
+                plan: _plan,
+                subscribe: _subscribe,
+                interval: _interval,
+                alreadySubscribed: _alreadySubscribed,
+                loading: _loading,
+                onPlanChanged: _setPlan,
+                onSubscribeChanged: (v) => setState(() => _subscribe = v),
+                onIntervalChanged: (v) => setState(() {
+                  _interval = v;
+                  _subscribe = true;
+                }),
+              ),
+            );
+
+            final payBar = _PayBar(
+              plan: _plan,
+              subscribe: _subscribe && !_alreadySubscribed,
+              interval: _interval,
+              loading: _loading,
+              onCreate: _continueToPayment,
+            );
+
+            if (wide) {
+              return Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 20),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1240),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.only(top: 28, bottom: 56),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [header, formSections],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        SizedBox(
+                          width: 400,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.only(
+                                    top: 28,
+                                    bottom: 16,
+                                  ),
+                                  child: summary,
+                                ),
+                              ),
+                              payBar,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              Container(
-                padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: Color(0xFFEDEDF1))),
+              );
+            }
+
+            return Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(gutter, 28, gutter, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        summary,
+                        const SizedBox(height: 18),
+                        formSections,
+                      ],
+                    ),
+                  ),
                 ),
-                child: SafeArea(top: false, child: payBar),
-              ),
+                Container(
+                  padding: EdgeInsets.fromLTRB(gutter, 14, gutter, 14),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: _line)),
+                  ),
+                  child: SafeArea(top: false, child: payBar),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _eventTypeSection() {
+    return _SectionCard(
+      step: 1,
+      color: FvColors.blue,
+      title: 'Choose an event type',
+      subtitle: 'Start with a template designed for your special occasion.',
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 12.0;
+          var cols = ((c.maxWidth + gap) / (128 + gap)).floor();
+          cols = cols.clamp(2, 5);
+          final w = (c.maxWidth - gap * (cols - 1)) / cols;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final e in _eventTypes)
+                SizedBox(
+                  width: w,
+                  child: _EventTypeTile(
+                    label: e.$2,
+                    icon: e.$3,
+                    color: e.$4,
+                    selected: _eventType == e.$1,
+                    onTap: _loading
+                        ? null
+                        : () => setState(() => _eventType = e.$1),
+                  ),
+                ),
             ],
           );
         },
@@ -341,118 +416,93 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
   }
 
   Widget _detailsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionCard(
-          icon: Icons.event_outlined,
-          title: 'Choose an event type',
-          subtitle: 'Start with a template designed for your special occasion.',
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final e in _eventTypes)
-                _EventTypeTile(
-                  label: e.$2,
-                  icon: e.$3,
-                  color: e.$4,
-                  selected: _eventType == e.$1,
-                  onTap: _loading
-                      ? null
-                      : () => setState(() => _eventType = e.$1),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        _SectionCard(
-          icon: Icons.description_outlined,
-          title: 'Event details',
-          subtitle: 'Basic information about your event.',
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final twoCols = constraints.maxWidth >= 520;
-              final width = twoCols
-                  ? (constraints.maxWidth - 16) / 2
-                  : constraints.maxWidth;
+    return _SectionCard(
+      step: 2,
+      color: FvColors.green,
+      title: 'Event details',
+      subtitle: 'Basic information about your event.',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final twoCols = constraints.maxWidth >= 520;
+          final width = twoCols
+              ? (constraints.maxWidth - 16) / 2
+              : constraints.maxWidth;
 
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: width,
-                    child: _Field(
-                      label: 'Event name',
-                      required: true,
-                      child: _textField(
-                        controller: _titleCtrl,
-                        hint: 'Ex. Ana & Luis Wedding',
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Enter the event name'
-                            : null,
-                      ),
-                    ),
+          return Wrap(
+            spacing: 16,
+            runSpacing: 18,
+            children: [
+              SizedBox(
+                width: width,
+                child: _Field(
+                  label: 'Event name',
+                  required: true,
+                  child: _textField(
+                    controller: _titleCtrl,
+                    hint: 'Ex. Ana & Luis Wedding',
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Enter the event name'
+                        : null,
                   ),
-                  SizedBox(
-                    width: width,
-                    child: _Field(
-                      label: 'Event date',
-                      child: _DateTile(
-                        date: _eventDate,
-                        enabled: !_loading,
-                        onTap: _pickDate,
-                      ),
-                    ),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: _Field(
+                  label: 'Event date',
+                  child: _DateTile(
+                    date: _eventDate,
+                    enabled: !_loading,
+                    onTap: _pickDate,
                   ),
-                  SizedBox(
-                    width: width,
-                    child: _Field(
-                      label: 'Location',
-                      optional: true,
-                      child: _textField(
-                        controller: _locationCtrl,
-                        hint: 'Ex. Garden, venue or city',
-                      ),
-                    ),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: _Field(
+                  label: 'Location',
+                  optional: true,
+                  child: _textField(
+                    controller: _locationCtrl,
+                    hint: 'Ex. Garden, venue or city',
                   ),
-                  SizedBox(
-                    width: width,
-                    child: _Field(
-                      label: 'Custom event label',
-                      optional: true,
-                      child: _textField(
-                        controller: _eventTypeLabelCtrl,
-                        hint: 'Ex. Civil wedding, XV, Baptism...',
-                      ),
-                    ),
+                ),
+              ),
+              SizedBox(
+                width: width,
+                child: _Field(
+                  label: 'Custom event label',
+                  optional: true,
+                  child: _textField(
+                    controller: _eventTypeLabelCtrl,
+                    hint: 'Ex. Civil wedding, XV, Baptism...',
                   ),
-                  SizedBox(
-                    width: constraints.maxWidth,
-                    child: _Field(
-                      label: 'Description or message',
-                      optional: true,
-                      child: _textField(
-                        controller: _descCtrl,
-                        hint: 'Share a message with your guests...',
-                        maxLines: 4,
-                        action: TextInputAction.newline,
-                      ),
-                    ),
+                ),
+              ),
+              SizedBox(
+                width: constraints.maxWidth,
+                child: _Field(
+                  label: 'Description or message',
+                  optional: true,
+                  child: _textField(
+                    controller: _descCtrl,
+                    hint: 'Share a message with your guests...',
+                    maxLines: 4,
+                    action: TextInputAction.newline,
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
   Widget _styleSection() {
     return _SectionCard(
-      icon: Icons.palette_outlined,
+      step: 3,
+      color: FvColors.orange,
       title: 'Visual style',
       subtitle: "Make your album match your event's vibe.",
       child: LayoutBuilder(
@@ -464,7 +514,7 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
 
           return Wrap(
             spacing: 16,
-            runSpacing: 16,
+            runSpacing: 18,
             children: [
               SizedBox(
                 width: width,
@@ -508,71 +558,80 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
 
   Widget _privacySection() {
     return _SectionCard(
-      icon: Icons.lock_outline_rounded,
+      step: 4,
+      color: FvColors.charcoal,
       title: 'Privacy & sharing',
       subtitle: 'Control who can view and add content to your album.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Text(
+            'Album visibility',
+            style: fvFont(size: 15, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+          Row(
             children: [
-              const Text(
-                'Album visibility',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: _ink,
+              Expanded(
+                child: _VisibilityChoice(
+                  icon: Icons.public_rounded,
+                  label: 'Public',
+                  hint: 'Anyone with the link',
+                  selected: !_codeProtected,
+                  onTap: _loading
+                      ? null
+                      : () => setState(() => _codeProtected = false),
                 ),
               ),
-              _VisibilityChoice(
-                label: 'Public',
-                hint: 'Anyone with link',
-                selected: !_codeProtected,
-                onTap: _loading
-                    ? null
-                    : () => setState(() => _codeProtected = false),
-              ),
-              _VisibilityChoice(
-                label: 'Private',
-                hint: 'Access code',
-                selected: _codeProtected,
-                onTap: _loading
-                    ? null
-                    : () => setState(() => _codeProtected = true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _VisibilityChoice(
+                  icon: Icons.lock_outline_rounded,
+                  label: 'Private',
+                  hint: 'Needs an access code',
+                  selected: _codeProtected,
+                  onTap: _loading
+                      ? null
+                      : () => setState(() => _codeProtected = true),
+                ),
               ),
             ],
           ),
-          if (_codeProtected) ...[
-            const SizedBox(height: 16),
-            _Field(
-              label: 'Guest access code',
-              child: _textField(
-                controller: _codeCtrl,
-                hint: 'Ex. 1234 or WEDDING2026',
-                action: TextInputAction.done,
-                validator: (v) {
-                  if (!_codeProtected) return null;
-                  if (v == null || v.trim().length < 4) {
-                    return 'Minimum 4 characters';
-                  }
-                  return null;
-                },
-              ),
-            ),
-          ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _codeProtected
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: _Field(
+                      label: 'Guest access code',
+                      child: _textField(
+                        controller: _codeCtrl,
+                        hint: 'Ex. 1234 or WEDDING2026',
+                        action: TextInputAction.done,
+                        validator: (v) {
+                          if (!_codeProtected) return null;
+                          if (v == null || v.trim().length < 4) {
+                            return 'Minimum 4 characters';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
           const SizedBox(height: 18),
           LayoutBuilder(
             builder: (context, constraints) {
               final twoCols = constraints.maxWidth >= 520;
               final width = twoCols
-                  ? (constraints.maxWidth - 16) / 2
+                  ? (constraints.maxWidth - 12) / 2
                   : constraints.maxWidth;
 
               return Wrap(
-                spacing: 16,
+                spacing: 12,
                 runSpacing: 12,
                 children: [
                   SizedBox(
@@ -618,85 +677,65 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
       maxLines: maxLines,
       textInputAction: action,
       validator: validator,
-      cursorColor: Colors.black,
-      style: const TextStyle(
-        fontSize: 14.5,
-        fontWeight: FontWeight.w600,
-        color: _ink,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 15,
-        ),
-        border: _border(_line),
-        enabledBorder: _border(_line),
-        focusedBorder: _border(_ink, 1.3),
-      ),
-    );
-  }
-
-  static OutlineInputBorder _border(Color color, [double width = 1]) {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: color, width: width),
+      cursorColor: _ink,
+      style: fvFont(size: 16, weight: FontWeight.w500),
+      decoration: InputDecoration(hintText: hint),
     );
   }
 }
 
+// ---------------------------------------------------------------------------
+// Form pieces
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
-    required this.icon,
+    required this.step,
+    required this.color,
     required this.title,
     required this.subtitle,
     required this.child,
   });
 
-  final IconData icon;
+  final int step;
+  final Color color;
   final String title;
   final String subtitle;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEDEDF1)),
-      ),
+    return FvBox(
+      padding: const EdgeInsets.all(28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: _pinkStrong, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(fontSize: 14, color: _muted),
-                    ),
-                  ],
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(11),
                 ),
+                child: Text(
+                  '$step',
+                  style: fvFont(
+                    size: 18,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: FvSectionHeader(title: title, subtitle: subtitle),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           child,
         ],
       ),
@@ -727,22 +766,22 @@ class _Field extends StatelessWidget {
             text: label,
             children: [
               if (required)
-                const TextSpan(
+                TextSpan(
                   text: ' *',
-                  style: TextStyle(color: _pinkStrong),
+                  style: fvFont(
+                    size: 15,
+                    weight: FontWeight.w700,
+                    color: FvColors.orange,
+                  ),
                 ),
               if (optional)
-                const TextSpan(
-                  text: ' (optional)',
-                  style: TextStyle(fontWeight: FontWeight.w500, color: _muted),
+                TextSpan(
+                  text: '  optional',
+                  style: fvFont(size: 13.5, color: _muted),
                 ),
             ],
           ),
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: _ink,
-          ),
+          style: fvFont(size: 15, weight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         child,
@@ -768,35 +807,95 @@ class _EventTypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
+    final fg = selected ? Colors.white : _ink;
+    return FvHoverCard(
+      color: selected ? color : Colors.white,
+      borderColor: selected ? null : _line,
+      radius: 18,
       onTap: onTap,
-      child: Container(
-        width: 118,
-        height: 92,
-        decoration: BoxDecoration(
-          color: selected ? _pinkTint : const Color(0xFFFAFAFB),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? _pink : _line,
-            width: selected ? 1.6 : 1,
+      builder: (hover) => SizedBox(
+        height: 108,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AnimatedRotation(
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutBack,
+                    turns: hover ? -0.06 : 0,
+                    child: Icon(
+                      icon,
+                      size: 26,
+                      color: selected ? Colors.white : color,
+                    ),
+                  ),
+                  const Spacer(),
+                  AnimatedScale(
+                    scale: selected ? 1 : 0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutBack,
+                    child: const Icon(
+                      Icons.check_circle_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: fvFont(size: 16, weight: FontWeight.w700, color: fg),
+              ),
+            ],
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 30),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: _ink,
-              ),
+      ),
+    );
+  }
+}
+
+/// Bordered, hoverable input-like tile (date, color pickers).
+class _InputTile extends StatefulWidget {
+  const _InputTile({required this.enabled, required this.onTap, required this.child});
+
+  final bool enabled;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_InputTile> createState() => _InputTileState();
+}
+
+class _InputTileState extends State<_InputTile> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.enabled ? widget.onTap : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: _hover && widget.enabled ? FvColors.soft : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _hover && widget.enabled ? _ink : _line,
+              width: 1.2,
             ),
-          ],
+          ),
+          child: widget.child,
         ),
       ),
     );
@@ -820,35 +919,24 @@ class _DateTile extends StatelessWidget {
         ? 'Select date'
         : date!.toLocal().toString().substring(0, 10);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: enabled ? onTap : null,
-      child: Container(
-        height: 50,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _line),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.calendar_month_outlined,
-              size: 20,
-              color: Colors.black.withOpacity(0.5),
-            ),
-            const SizedBox(width: 10),
-            Text(
+    return _InputTile(
+      enabled: enabled,
+      onTap: onTap,
+      child: Row(
+        children: [
+          const Icon(Icons.calendar_month_outlined, size: 20, color: _muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
               text,
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: date == null ? Colors.black.withOpacity(0.3) : _ink,
+              style: fvFont(
+                size: 16,
+                color: date == null ? const Color(0xFFA1A1AA) : _ink,
               ),
             ),
-          ],
-        ),
+          ),
+          const Icon(Icons.keyboard_arrow_down_rounded, color: _muted),
+        ],
       ),
     );
   }
@@ -869,7 +957,7 @@ class _ColorTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSolid = value.mode == ColorFillMode.solid;
     final swatch = BoxDecoration(
-      shape: BoxShape.circle,
+      borderRadius: BorderRadius.circular(8),
       color: isSolid ? value.primaryColor : null,
       gradient: isSolid
           ? null
@@ -881,41 +969,25 @@ class _ColorTile extends StatelessWidget {
       border: Border.all(color: _line),
     );
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: enabled ? () => onTap() : null,
-      child: Container(
-        height: 50,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _line),
-        ),
-        child: Row(
-          children: [
-            Container(width: 26, height: 26, decoration: swatch),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                isSolid ? value.primaryHex.toUpperCase() : 'Gradient',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
+    return _InputTile(
+      enabled: enabled,
+      onTap: () => onTap(),
+      child: Row(
+        children: [
+          Container(width: 28, height: 28, decoration: swatch),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isSolid ? value.primaryHex.toUpperCase() : 'Gradient',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: fvFont(size: 15, weight: FontWeight.w600),
             ),
-            const Icon(Icons.palette_outlined, size: 18, color: _muted),
-            const SizedBox(width: 4),
-            const Text(
-              'Pick',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
+          ),
+          const Icon(Icons.palette_outlined, size: 18, color: _muted),
+          const SizedBox(width: 4),
+          Text('Pick', style: fvFont(size: 14, weight: FontWeight.w600)),
+        ],
       ),
     );
   }
@@ -931,12 +1003,14 @@ class _ColorTile extends StatelessWidget {
 
 class _VisibilityChoice extends StatelessWidget {
   const _VisibilityChoice({
+    required this.icon,
     required this.label,
     required this.hint,
     required this.selected,
     required this.onTap,
   });
 
+  final IconData icon;
   final String label;
   final String hint;
   final bool selected;
@@ -944,46 +1018,46 @@ class _VisibilityChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
+    final fg = selected ? Colors.white : _ink;
+    return FvHoverCard(
+      color: selected ? _ink : Colors.white,
+      borderColor: selected ? null : _line,
+      radius: 16,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? _pinkTint : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? _pink : _line,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 20,
-              color: selected ? _pink : const Color(0xFFA1A1AA),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: selected ? _pinkStrong : _ink,
+            Icon(icon, size: 22, color: fg),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: fvFont(size: 16, weight: FontWeight.w700, color: fg),
+                  ),
+                  Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: fvFont(
+                      size: 13.5,
+                      color: selected ? Colors.white.withOpacity(0.75) : _muted,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                '($hint)',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: selected ? _pinkStrong : _muted,
-                ),
+            AnimatedScale(
+              scale: selected ? 1 : 0,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutBack,
+              child: const Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: FvColors.lime,
               ),
             ),
           ],
@@ -1010,65 +1084,71 @@ class _ToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: _ink,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      decoration: BoxDecoration(
+        color: FvColors.soft,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: value ? FvColors.green : FvColors.soft,
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: fvFont(size: 15, weight: FontWeight.w700),
                       ),
                     ),
-                  ),
-                  if (badge != null) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _pinkTint,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: _pinkStrong,
+                    if (badge != null) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FvColors.blue,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          badge!,
+                          style: fvFont(
+                            size: 11.5,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(fontSize: 12.5, color: _muted),
-              ),
-            ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: fvFont(size: 13.5, color: _muted),
+                ),
+              ],
+            ),
           ),
-        ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          activeColor: Colors.white,
-          activeTrackColor: _pink,
-        ),
-      ],
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Summary
 
 class _SummaryPanel extends StatelessWidget {
   const _SummaryPanel({
@@ -1099,79 +1179,44 @@ class _SummaryPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFEDEDF1)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Choose your plan',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final p in Plans.all)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _PlanOption(
-                    info: p,
-                    selected: p.plan == plan,
-                    onTap: loading ? null : () => onPlanChanged(p.plan),
-                  ),
-                ),
-              const SizedBox(height: 4),
-              if (alreadySubscribed)
-                const _ForeverIncluded()
-              else
-                _ForeverOption(
-                  selected: subscribe,
-                  interval: interval,
-                  onTap: loading ? null : () => onSubscribeChanged(!subscribe),
-                  onIntervalChanged: loading ? null : onIntervalChanged,
-                ),
-            ],
-          ),
-        ),
+        const FvEyebrow('Choose your plan'),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFEDEDF1)),
+        for (final p in Plans.all)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _PlanOption(
+              info: p,
+              selected: p.plan == plan,
+              onTap: loading ? null : () => onPlanChanged(p.plan),
+            ),
           ),
+        const SizedBox(height: 2),
+        if (alreadySubscribed)
+          const _ForeverIncluded()
+        else
+          _ForeverOption(
+            selected: subscribe,
+            interval: interval,
+            onTap: loading ? null : () => onSubscribeChanged(!subscribe),
+            onIntervalChanged: loading ? null : onIntervalChanged,
+          ),
+        const SizedBox(height: 18),
+        FvBox(
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
-                children: [
-                  Icon(
-                    Icons.diamond_outlined,
-                    color: Color(0xFF8B5CF6),
-                    size: 20,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    "What's included",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _ink,
-                    ),
-                  ),
-                ],
+              Text(
+                "What's included",
+                style: fvFont(
+                  size: 22,
+                  weight: FontWeight.w500,
+                  letterSpacing: -0.4,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               for (final f in info.features)
-                _IncludedLine(text: f, color: const Color(0xFF22C55E)),
+                _IncludedLine(text: f, color: FvColors.green),
               AnimatedSize(
                 duration: const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
@@ -1180,22 +1225,18 @@ class _SummaryPanel extends StatelessWidget {
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 8),
-                          const Text(
+                          const SizedBox(height: 10),
+                          Text(
                             'With ${SubscriptionPlan.name}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.2,
-                              color: Color(0xFF2456F5),
+                            style: fvFont(
+                              size: 15,
+                              weight: FontWeight.w700,
+                              color: FvColors.blue,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           for (final f in SubscriptionPlan.features)
-                            _IncludedLine(
-                              text: f.title,
-                              color: const Color(0xFF2456F5),
-                            ),
+                            _IncludedLine(text: f.title, color: FvColors.blue),
                         ],
                       )
                     : const SizedBox(width: double.infinity),
@@ -1217,22 +1258,27 @@ class _IncludedLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.check_circle_rounded, size: 19, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 13.5,
-                height: 1.3,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFF3F3F46),
-              ),
+          Container(
+            width: 20,
+            height: 20,
+            margin: const EdgeInsets.only(top: 1),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(6),
             ),
+            child: const Icon(
+              Icons.check_rounded,
+              size: 14,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: fvFont(size: 15, height: 1.35)),
           ),
         ],
       ),
@@ -1245,30 +1291,24 @@ class _ForeverIncluded extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF3FF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFC9D6FF)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.verified_rounded, color: Color(0xFF2456F5)),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Your ${SubscriptionPlan.name} subscription covers this album: '
-              'it stays available forever.',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                fontWeight: FontWeight.w600,
-                color: _ink,
+    return FvHoverCard(
+      color: FvColors.blue,
+      radius: 22,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            const Icon(Icons.verified_rounded, color: Colors.white, size: 26),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Your ${SubscriptionPlan.name} subscription covers this '
+                'album: it stays available forever.',
+                style: fvFont(size: 15, color: Colors.white, height: 1.4),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1289,195 +1329,120 @@ class _ForeverOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const blue = Color(0xFF2456F5);
     final price = SubscriptionPlan.of(interval);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
+    return FvHoverCard(
+      color: FvColors.charcoal,
+      borderColor: null,
+      radius: 22,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      builder: (hover) => AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEFF3FF) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: selected ? blue : _line,
-            width: selected ? 1.6 : 1,
+            color: selected ? FvColors.lime : Colors.transparent,
+            width: 2,
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  selected
-                      ? Icons.check_box_rounded
-                      : Icons.check_box_outline_blank_rounded,
-                  size: 22,
-                  color: selected ? blue : const Color(0xFFA1A1AA),
+                const Flexible(
+                  child: FvShimmerBadge(label: 'Highly recommended'),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text(
-                            'Keep it forever',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: _ink,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF77CC3E),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'HIGHLY RECOMMENDED',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Avoid losing your memories when the plan ends. All your '
-                        'albums stay reachable from the same link and QR, safely '
-                        'in the cloud, plus family invites, anniversary emails, '
-                        'yearly recaps and more. Your guests will thank you. '
-                        'Cancel any time.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: _muted,
-                        ),
-                      ),
-                    ],
+                const Spacer(),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: selected ? FvColors.lime : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: selected
+                          ? FvColors.lime
+                          : Colors.white.withOpacity(0.6),
+                      width: 1.6,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      price.priceLabel,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: _ink,
-                      ),
+                  child: AnimatedScale(
+                    scale: selected ? 1 : 0,
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutBack,
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: Colors.white,
                     ),
-                    Text(
-                      '/ ${price.unit}',
-                      style: const TextStyle(fontSize: 12, color: _muted),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            _IntervalToggle(value: interval, onChanged: onIntervalChanged),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Keep it forever',
+                    style: fvFont(
+                      size: 24,
+                      weight: FontWeight.w600,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                Text(
+                  price.priceLabel,
+                  style: fvFont(
+                    size: 26,
+                    weight: FontWeight.w500,
+                    color: Colors.white,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4, left: 4),
+                  child: Text(
+                    '/ ${price.unit}',
+                    style: fvFont(
+                      size: 14,
+                      color: Colors.white.withOpacity(0.75),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Avoid losing your memories when the plan ends. All your '
+              'albums stay reachable from the same link and QR, safely in '
+              'the cloud, plus family invites, anniversary emails, yearly '
+              'recaps and more. Your guests will thank you. Cancel any time.',
+              style: fvFont(
+                size: 14,
+                height: 1.45,
+                color: Colors.white.withOpacity(0.85),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FvIntervalSwitch(
+              dark: true,
+              yearly: interval == BillingInterval.year,
+              monthlyLabel: '${SubscriptionPlan.monthly.priceLabel} / mo',
+              yearlyLabel: '${SubscriptionPlan.yearly.priceLabel} / yr',
+              badge: '-${SubscriptionPlan.yearlySavingsPercent}%',
+              onChanged: (yearly) => onIntervalChanged?.call(
+                yearly ? BillingInterval.year : BillingInterval.month,
+              ),
+            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _IntervalToggle extends StatelessWidget {
-  const _IntervalToggle({required this.value, required this.onChanged});
-
-  final BillingInterval value;
-  final ValueChanged<BillingInterval>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option(BillingInterval interval, String label, String? badge) {
-      final active = value == interval;
-      return Expanded(
-        child: GestureDetector(
-          onTap: onChanged == null ? null : () => onChanged!(interval),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(
-              color: active ? _ink : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: active ? Colors.white : _ink,
-                    ),
-                  ),
-                ),
-                if (badge != null) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    badge,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: active
-                          ? const Color(0xFF9BE07A)
-                          : const Color(0xFF2E9D57),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Row(
-        children: [
-          option(
-            BillingInterval.month,
-            '${SubscriptionPlan.monthly.priceLabel} monthly',
-            null,
-          ),
-          option(
-            BillingInterval.year,
-            '${SubscriptionPlan.yearly.priceLabel} yearly',
-            '-${SubscriptionPlan.yearlySavingsPercent}%',
-          ),
-        ],
       ),
     );
   }
@@ -1510,74 +1475,52 @@ class _PayBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: Text(
                 subscribe
-                    ? '${info.name} + Forever today, then ${sub.priceLabel}${sub.shortUnit}'
+                    ? '${info.name} + Forever today, then '
+                          '${sub.priceLabel}${sub.shortUnit}'
                     : '${info.name} · one-time payment',
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: _muted),
+                style: fvFont(size: 14, color: _muted, height: 1.3),
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              totalLabel,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: _ink,
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: total),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => Text(
+                '\$${v.toStringAsFixed(2)}',
+                style: fvFont(
+                  size: 30,
+                  weight: FontWeight.w500,
+                  letterSpacing: -1,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 54,
-          child: FilledButton(
-            onPressed: loading ? null : onCreate,
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0B0B10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            child: loading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.3,
-                      color: Colors.white,
-                    ),
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.lock_outline_rounded, size: 19),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'Create album & pay $totalLabel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
+        const SizedBox(height: 12),
+        FvSolidButton(
+          label: 'Create album & pay $totalLabel',
+          loading: loading,
+          onTap: onCreate,
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Secure payment powered by Stripe',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: _muted),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline_rounded, size: 14, color: _muted),
+            const SizedBox(width: 6),
+            Text(
+              'Secure payment powered by Stripe',
+              style: fvFont(size: 13, color: _muted),
+            ),
+          ],
         ),
       ],
     );
@@ -1597,27 +1540,39 @@ class _PlanOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
+    final color = info.popular ? FvColors.blue : FvColors.green;
+    final fg = selected ? Colors.white : _ink;
+    final sub = selected ? Colors.white.withOpacity(0.78) : _muted;
+
+    return FvHoverCard(
+      color: selected ? color : Colors.white,
+      borderColor: selected ? null : _line,
+      radius: 22,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? _pinkTint : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? _pink : _line,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(20),
         child: Row(
           children: [
-            Icon(
-              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 20,
-              color: selected ? _pink : const Color(0xFFA1A1AA),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? Colors.white : Colors.transparent,
+                border: Border.all(
+                  color: selected ? Colors.white : const Color(0xFFA1A1AA),
+                  width: 1.6,
+                ),
+              ),
+              child: AnimatedScale(
+                scale: selected ? 1 : 0,
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                child: Icon(Icons.check_rounded, size: 16, color: color),
+              ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1629,10 +1584,10 @@ class _PlanOption extends StatelessWidget {
                           info.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: _ink,
+                          style: fvFont(
+                            size: 20,
+                            weight: FontWeight.w700,
+                            color: fg,
                           ),
                         ),
                       ),
@@ -1640,18 +1595,20 @@ class _PlanOption extends StatelessWidget {
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
+                            horizontal: 9,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: _pinkStrong,
+                            color: selected
+                                ? Colors.white.withOpacity(0.18)
+                                : FvColors.blue,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Most popular',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
+                            style: fvFont(
+                              size: 11.5,
+                              weight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
@@ -1659,19 +1616,22 @@ class _PlanOption extends StatelessWidget {
                       ],
                     ],
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     '${info.retentionDays} days in the cloud after the event',
-                    style: const TextStyle(fontSize: 12, color: _muted),
+                    style: fvFont(size: 13.5, color: sub),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               info.priceLabel,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: _ink,
+              style: fvFont(
+                size: 26,
+                weight: FontWeight.w500,
+                color: fg,
+                letterSpacing: -0.8,
               ),
             ),
           ],

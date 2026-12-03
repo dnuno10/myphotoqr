@@ -6,7 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 /// Visual language of pricing and subscription pages: flat bold colors,
 /// Figtree, big numbers, soft motion.
 class FvColors {
-  static const bg = Color(0xFFF3F3F3);
+  static const bg = Colors.white;
+  static const soft = Color(0xFFF4F4F5);
   static const ink = Color(0xFF111111);
   static const muted = Color(0xFF55555C);
   static const line = Color(0xFFDDDDE0);
@@ -320,8 +321,8 @@ class _FvSolidButtonState extends State<FvSolidButton> {
   }
 }
 
-/// Card surface that lifts, scales slightly and casts a colored shadow on
-/// hover, and presses in on tap.
+/// Flat card surface (no shadows) that lifts, scales slightly and darkens
+/// its border on hover, and presses in on tap.
 class FvHoverCard extends StatefulWidget {
   const FvHoverCard({
     super.key,
@@ -348,7 +349,6 @@ class _FvHoverCardState extends State<FvHoverCard> {
 
   @override
   Widget build(BuildContext context) {
-    final shadow = widget.color == Colors.white ? Colors.black : widget.color;
     final scale = _pressed ? 0.985 : (_hover ? 1.012 : 1.0);
 
     return MouseRegion(
@@ -379,16 +379,12 @@ class _FvHoverCardState extends State<FvHoverCard> {
             decoration: BoxDecoration(
               color: widget.color,
               borderRadius: BorderRadius.circular(widget.radius),
-              border: widget.borderColor == null
-                  ? null
-                  : Border.all(color: widget.borderColor!),
-              boxShadow: [
-                BoxShadow(
-                  color: shadow.withOpacity(_hover ? 0.28 : 0.0),
-                  blurRadius: _hover ? 36 : 0,
-                  offset: Offset(0, _hover ? 18 : 0),
-                ),
-              ],
+              border: Border.all(
+                color: widget.borderColor == null
+                    ? widget.color
+                    : (_hover ? FvColors.ink : widget.borderColor!),
+                width: 1.2,
+              ),
             ),
             child: widget.builder(_hover),
           ),
@@ -677,6 +673,635 @@ class FvIntervalSwitch extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+TextStyle? _fig(TextStyle? s) =>
+    s == null ? null : GoogleFonts.figtree(textStyle: s.copyWith(fontFamily: ''));
+
+TextTheme _figtreeTheme(TextTheme t) => t.copyWith(
+  displayLarge: _fig(t.displayLarge),
+  displayMedium: _fig(t.displayMedium),
+  displaySmall: _fig(t.displaySmall),
+  headlineLarge: _fig(t.headlineLarge),
+  headlineMedium: _fig(t.headlineMedium),
+  headlineSmall: _fig(t.headlineSmall),
+  titleLarge: _fig(t.titleLarge),
+  titleMedium: _fig(t.titleMedium),
+  titleSmall: _fig(t.titleSmall),
+  bodyLarge: _fig(t.bodyLarge),
+  bodyMedium: _fig(t.bodyMedium),
+  bodySmall: _fig(t.bodySmall),
+  labelLarge: _fig(t.labelLarge),
+  labelMedium: _fig(t.labelMedium),
+  labelSmall: _fig(t.labelSmall),
+);
+
+/// Theme for the signed-in area: Figtree everywhere, white surfaces, thin
+/// borders and zero elevation (no shadows anywhere).
+ThemeData fvTheme(ThemeData base) {
+  OutlineInputBorder border(Color c, [double w = 1.2]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: c, width: w),
+  );
+  final text = _figtreeTheme(
+    base.textTheme,
+  ).apply(bodyColor: FvColors.ink, displayColor: FvColors.ink);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+
+  return base.copyWith(
+    scaffoldBackgroundColor: Colors.white,
+    canvasColor: Colors.white,
+    shadowColor: Colors.transparent,
+    textTheme: text,
+    primaryTextTheme: _figtreeTheme(base.primaryTextTheme),
+    dividerColor: FvColors.line,
+    dividerTheme: const DividerThemeData(color: FvColors.line, thickness: 1),
+    appBarTheme: base.appBarTheme.copyWith(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: fvFont(size: 18, weight: FontWeight.w700),
+      shape: const Border(bottom: BorderSide(color: FvColors.line)),
+    ),
+    drawerTheme: const DrawerThemeData(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: fvFont(size: 22, weight: FontWeight.w600),
+      contentTextStyle: fvFont(size: 15, color: FvColors.muted, height: 1.45),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: FvColors.line),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      textStyle: fvFont(size: 15, weight: FontWeight.w600),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: FvColors.line),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: FvColors.ink,
+      elevation: 0,
+      contentTextStyle: fvFont(size: 14.5, color: Colors.white),
+      shape: shape,
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: FvColors.line),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      textStyle: fvFont(size: 13, color: Colors.white),
+      decoration: BoxDecoration(
+        color: FvColors.ink,
+        borderRadius: BorderRadius.circular(8),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      hintStyle: fvFont(size: 15, color: const Color(0xFFA1A1AA)),
+      labelStyle: fvFont(size: 15, color: FvColors.muted),
+      floatingLabelStyle: fvFont(size: 15, weight: FontWeight.w600),
+      helperStyle: fvFont(size: 13, color: FvColors.muted),
+      errorStyle: fvFont(size: 13, color: const Color(0xFFE5484D)),
+      border: border(FvColors.line),
+      enabledBorder: border(FvColors.line),
+      focusedBorder: border(FvColors.ink, 1.6),
+      errorBorder: border(const Color(0xFFE5484D)),
+      focusedErrorBorder: border(const Color(0xFFE5484D), 1.6),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: FvColors.ink,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(64, 50),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        textStyle: fvFont(size: 15.5, weight: FontWeight.w600),
+        shape: shape,
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: FvColors.ink,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(64, 50),
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        textStyle: fvFont(size: 15.5, weight: FontWeight.w600),
+        shape: shape,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: FvColors.ink,
+        minimumSize: const Size(64, 50),
+        side: const BorderSide(color: FvColors.ink, width: 1.4),
+        textStyle: fvFont(size: 15.5, weight: FontWeight.w600),
+        shape: shape,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: FvColors.ink,
+        textStyle: fvFont(size: 15, weight: FontWeight.w600),
+        shape: shape,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: Colors.white,
+      selectedColor: FvColors.ink,
+      elevation: 0,
+      pressElevation: 0,
+      shadowColor: Colors.transparent,
+      labelStyle: fvFont(size: 14, weight: FontWeight.w600),
+      side: const BorderSide(color: FvColors.line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.all(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? FvColors.green
+            : const Color(0xFFD4D4D8),
+      ),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: FvColors.ink,
+      linearTrackColor: FvColors.soft,
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: FvColors.ink,
+      headerForegroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: FvColors.line),
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+    ),
+  );
+}
+
+/// Flat white section card with a thin border — the light counterpart of
+/// the colored pricing cards.
+class FvPanel extends StatelessWidget {
+  const FvPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(26),
+    this.color = Colors.white,
+    this.onTap,
+    this.radius = 26,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final VoidCallback? onTap;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return FvHoverCard(
+      color: color,
+      borderColor: color == Colors.white ? FvColors.line : null,
+      radius: radius,
+      onTap: onTap,
+      builder: (_) => Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// Static (non hover) bordered container for form groups.
+class FvBox extends StatelessWidget {
+  const FvBox({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(26),
+    this.color = Colors.white,
+    this.radius = 26,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: color == Colors.white ? FvColors.line : color,
+          width: 1.2,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Section heading used inside panels: title + optional subtitle + action.
+class FvSectionHeader extends StatelessWidget {
+  const FvSectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.action,
+    this.light = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = light ? Colors.white : FvColors.ink;
+    final sub = light ? Colors.white.withOpacity(0.8) : FvColors.muted;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: fvFont(
+                  size: 26,
+                  weight: FontWeight.w500,
+                  color: fg,
+                  height: 1.15,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle!,
+                  style: fvFont(size: 15, color: sub, height: 1.45),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (action != null) ...[const SizedBox(width: 12), action!],
+      ],
+    );
+  }
+}
+
+/// Small text link with an arrow that slides on hover ("View all →").
+class FvLink extends StatefulWidget {
+  const FvLink({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<FvLink> createState() => _FvLinkState();
+}
+
+class _FvLinkState extends State<FvLink> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.label,
+                style: fvFont(
+                  size: 15,
+                  weight: FontWeight.w600,
+                ).copyWith(
+                  decoration: _hover
+                      ? TextDecoration.underline
+                      : TextDecoration.none,
+                ),
+              ),
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 200),
+                padding: EdgeInsets.only(left: _hover ? 10 : 6),
+                child: const Icon(Icons.arrow_forward_rounded, size: 17),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Square colored icon tile used inside flat cards.
+class FvIconTile extends StatelessWidget {
+  const FvIconTile({
+    super.key,
+    required this.icon,
+    this.color = FvColors.ink,
+    this.size = 44,
+    this.onColor = false,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  /// Icon sits on a colored card: draw a translucent white tile.
+  final bool onColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: onColor ? Colors.white.withOpacity(0.18) : color,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: Icon(icon, size: size * 0.5, color: Colors.white),
+    );
+  }
+}
+
+/// Page frame used by every signed-in section: white, max width 1240 and the
+/// same gutters as Pricing.
+class FvPage extends StatelessWidget {
+  const FvPage({super.key, required this.builder, this.maxWidth = 1240});
+
+  final List<Widget> Function(BuildContext context, bool wide) builder;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.white,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          final pad = wide ? 48.0 : 20.0;
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(pad, 28, pad, 56),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: builder(context, wide),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Big title + muted lead + optional action, like the Pricing header.
+class FvPageHeader extends StatelessWidget {
+  const FvPageHeader({
+    super.key,
+    required this.title,
+    required this.lead,
+    required this.wide,
+    this.action,
+  });
+
+  final String title;
+  final String lead;
+  final bool wide;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 780),
+          child: Text(
+            title,
+            style: fvFont(
+              size: wide ? 56 : 38,
+              weight: FontWeight.w500,
+              height: 1.12,
+              letterSpacing: wide ? -1.6 : -1,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Text(
+            lead,
+            style: fvFont(size: 18, color: FvColors.muted, height: 1.5),
+          ),
+        ),
+      ],
+    );
+
+    if (action == null) return text;
+    if (!wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [text, const SizedBox(height: 22), action!],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: text),
+        const SizedBox(width: 24),
+        Padding(padding: const EdgeInsets.only(bottom: 6), child: action!),
+      ],
+    );
+  }
+}
+
+/// Colored metric card from Pricing: icon + label, big number, caption.
+class FvMetricCard extends StatelessWidget {
+  const FvMetricCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.caption,
+    this.value,
+    this.text,
+    this.prefix = '',
+    this.suffix = '',
+    this.decimals = 0,
+    this.height = 240,
+    this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final String caption;
+  final double? value;
+  final String? text;
+  final String prefix;
+  final String suffix;
+  final int decimals;
+  final double height;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = fvBigNumber();
+    return FvHoverCard(
+      color: color,
+      onTap: onTap,
+      builder: (hover) => Container(
+        height: height,
+        padding: const EdgeInsets.fromLTRB(26, 26, 26, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AnimatedRotation(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutBack,
+                  turns: hover ? -0.06 : 0,
+                  child: Icon(icon, color: Colors.white, size: 26),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: fvFont(
+                      size: 22,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: text != null
+                  ? Text(text!, style: big)
+                  : FvCountUp(
+                      value: value ?? 0,
+                      prefix: prefix,
+                      suffix: suffix,
+                      decimals: decimals,
+                      style: big,
+                    ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              caption,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: fvFont(
+                size: 17,
+                color: Colors.white.withOpacity(0.95),
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Responsive wrap of equally sized children with staggered reveal.
+class FvGridRow extends StatelessWidget {
+  const FvGridRow({
+    super.key,
+    required this.children,
+    this.maxColumns = 4,
+    this.minItemWidth = 220,
+    this.gap = 18,
+    this.baseDelay = 140,
+  });
+
+  final List<Widget> children;
+  final int maxColumns;
+  final double minItemWidth;
+  final double gap;
+  final int baseDelay;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        var cols = ((c.maxWidth + gap) / (minItemWidth + gap)).floor();
+        cols = cols.clamp(1, maxColumns);
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var i = 0; i < children.length; i++)
+              SizedBox(
+                width: w,
+                child: FvReveal(delay: baseDelay + i * 80, child: children[i]),
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,10 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
 import '../../services/auth_service.dart';
+import '../../shared/ui/app_snackbars.dart';
+import '../../shared/ui/forever_style.dart';
+import '../../shared/widgets/logo_mark.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -29,15 +30,8 @@ class _LoginPageState extends State<LoginPage> {
   bool _otpSent = false;
   bool _loading = false;
 
-  OverlayEntry? _toastEntry;
-  Timer? _toastTimer;
-
   @override
   void dispose() {
-    _toastTimer?.cancel();
-    _toastEntry?.remove();
-    _toastEntry = null;
-
     _emailCtrl.dispose();
     _otpCtrl.dispose();
 
@@ -45,44 +39,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _showToast({required String message, ToastType type = ToastType.info}) {
-    _toastTimer?.cancel();
-    _toastEntry?.remove();
-    _toastEntry = null;
-
     if (!mounted) return;
-
-    final overlay = Overlay.of(context);
-
-    _toastEntry = OverlayEntry(
-      builder: (context) {
-        return Positioned(
-          top: 28,
-          right: 28,
-          child: _TopRightToast(
-            message: message,
-            type: type,
-            onClose: () {
-              _toastTimer?.cancel();
-              _toastEntry?.remove();
-              _toastEntry = null;
-            },
-          ),
-        );
-      },
-    );
-
-    overlay.insert(_toastEntry!);
-
-    _toastTimer = Timer(const Duration(seconds: 4), () {
-      _toastEntry?.remove();
-      _toastEntry = null;
-    });
-  }
-
-  void _clearToast() {
-    _toastTimer?.cancel();
-    _toastEntry?.remove();
-    _toastEntry = null;
+    context.showTopRightSnackBar(message, type: type);
   }
 
   Future<void> _sendOtp() async {
@@ -155,8 +113,6 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      _clearToast();
-
       setState(() {
         _loading = false;
       });
@@ -188,43 +144,101 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      body: Stack(
-        children: [
-          const _LoginBackground(),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 28,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
-                  child: _AuthCard(
-                    otpSent: _otpSent,
-                    loading: _loading,
-                    emailCtrl: _emailCtrl,
-                    otpCtrl: _otpCtrl,
-                    onSendOtp: _sendOtp,
-                    onVerifyOtp: _verifyOtp,
-                    onResetEmail: _resetEmail,
+    return Theme(
+      data: fvTheme(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        resizeToAvoidBottomInset: true,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 980;
+              final pad = constraints.maxWidth >= 600 ? 48.0 : 20.0;
+
+              final form = _AuthPanel(
+                wide: wide,
+                otpSent: _otpSent,
+                loading: _loading,
+                emailCtrl: _emailCtrl,
+                otpCtrl: _otpCtrl,
+                onSendOtp: _sendOtp,
+                onVerifyOtp: _verifyOtp,
+                onResetEmail: _resetEmail,
+              );
+
+              if (!wide) {
+                return SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(pad, 28, pad, 40),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          form,
+                          const SizedBox(height: 40),
+                          const _Showcase(compact: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              return Padding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1240),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 10,
+                          child: SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 40,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 500),
+                              child: form,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 36),
+                        const Expanded(
+                          flex: 9,
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 40,
+                            ),
+                            child: _Showcase(compact: false),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _AuthCard extends StatelessWidget {
-  const _AuthCard({
+// ---------------------------------------------------------------------------
+// Form side
+
+class _AuthPanel extends StatelessWidget {
+  const _AuthPanel({
+    required this.wide,
     required this.otpSent,
     required this.loading,
     required this.emailCtrl,
@@ -234,6 +248,7 @@ class _AuthCard extends StatelessWidget {
     required this.onResetEmail,
   });
 
+  final bool wide;
   final bool otpSent;
   final bool loading;
   final TextEditingController emailCtrl;
@@ -244,94 +259,73 @@ class _AuthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(34, 34, 34, 30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.12),
-            blurRadius: 36,
-            offset: const Offset(0, 18),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FvReveal(
+          child: Row(
+            children: [
+              const LogoMark(size: 44),
+              const SizedBox(width: 12),
+              Text(
+                'MyPhotoQR',
+                style: fvFont(
+                  size: 21,
+                  weight: FontWeight.w600,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _AuthLogo(),
-          const SizedBox(height: 18),
-          Text(
-            otpSent ? 'Verify your access' : 'Welcome back',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 28,
-              height: 1.05,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-              color: Color(0xFF15151A),
+        ),
+        const SizedBox(height: 36),
+        FvReveal(
+          delay: 60,
+          child: FvEyebrow(otpSent ? 'Check your email' : 'Sign in'),
+        ),
+        const SizedBox(height: 24),
+        FvReveal(
+          delay: 120,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            child: Text(
+              otpSent ? 'Verify your access.' : 'Welcome back.',
+              key: ValueKey(otpSent),
+              style: fvFont(
+                size: wide ? 56 : 40,
+                weight: FontWeight.w500,
+                height: 1.1,
+                letterSpacing: wide ? -1.6 : -1,
+              ),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
+        ),
+        const SizedBox(height: 16),
+        FvReveal(
+          delay: 160,
+          child: Text(
             otpSent
-                ? 'Enter the 8-digit code we sent to your email'
-                : 'Enter your email to access your account',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14.5,
-              height: 1.35,
-              fontWeight: FontWeight.w500,
-              color: Colors.black.withOpacity(0.45),
-            ),
+                ? 'Enter the 8-digit code we sent to your email.'
+                : 'Enter your email and we will send you a temporary code. '
+                      'No password needed.',
+            style: fvFont(size: 18, color: FvColors.muted, height: 1.5),
           ),
-          if (otpSent) ...[
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Icon(
-                    Icons.mail_outline_rounded,
-                    size: 16,
-                    color: Color(0xFF6A6A74),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    "Can't find it? Check your spam or junk folder.",
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      height: 1.35,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF6A6A74),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 34),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
+        ),
+        const SizedBox(height: 32),
+        FvReveal(
+          delay: 220,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: SizeTransition(
-                  sizeFactor: animation,
-                  axisAlignment: -1,
-                  child: child,
-                ),
-              );
-            },
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SizeTransition(
+                sizeFactor: animation,
+                axisAlignment: -1,
+                child: child,
+              ),
+            ),
             child: otpSent
                 ? _OtpForm(
                     key: const ValueKey('otp-form'),
@@ -349,8 +343,8 @@ class _AuthCard extends StatelessWidget {
                     onSendOtp: onSendOtp,
                   ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -370,37 +364,33 @@ class _EmailForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _AuthLabelRow(label: 'EMAIL', trailing: null),
+        const _Label('Email'),
         const SizedBox(height: 8),
-        _AuthTextField(
+        TextField(
           controller: emailCtrl,
-          hintText: 'name@company.com',
+          enabled: !loading,
+          autofocus: true,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.done,
-          enabled: !loading,
+          autofillHints: const [AutofillHints.email],
+          cursorColor: FvColors.ink,
+          style: fvFont(size: 16),
+          decoration: const InputDecoration(
+            hintText: 'name@company.com',
+            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+          ),
           onSubmitted: (_) {
             if (!loading) onSendOtp();
           },
         ),
-        const SizedBox(height: 28),
-        _PrimaryAuthButton(
-          text: 'Send code',
-          loading: loading,
-          onPressed: onSendOtp,
-        ),
-        const SizedBox(height: 24),
-        const _SoftDivider(text: 'Secure email access'),
-        const SizedBox(height: 20),
-        Text(
-          'No password needed. We will send you a temporary code to sign in.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            height: 1.35,
-            fontWeight: FontWeight.w500,
-            color: Colors.black.withOpacity(0.42),
-          ),
+        const SizedBox(height: 22),
+        FvSolidButton(label: 'Send code', loading: loading, onTap: onSendOtp),
+        const SizedBox(height: 22),
+        const _Note(
+          icon: Icons.lock_outline_rounded,
+          text: 'Secure email access. We never ask for a password.',
         ),
       ],
     );
@@ -428,113 +418,118 @@ class _OtpForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AuthLabelRow(
-          label: 'EMAIL',
-          trailing: TextButton(
-            onPressed: loading ? null : onResetEmail,
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 0),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: const Color(0xFF6D5BD0),
-              textStyle: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
+        Row(
+          children: [
+            const Expanded(child: _Label('Email')),
+            FvLink(
+              label: 'Change email',
+              onTap: loading ? () {} : onResetEmail,
             ),
-            child: const Text('Change email'),
-          ),
+          ],
         ),
         const SizedBox(height: 8),
         Container(
-          width: double.infinity,
-          height: 46,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: const Color(0xFFE5E5EA)),
+            color: FvColors.soft,
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(
-            emailCtrl.text.trim(),
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1F1F25),
-            ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.mail_outline_rounded,
+                size: 20,
+                color: FvColors.muted,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  emailCtrl.text.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: fvFont(size: 16, weight: FontWeight.w600),
+                ),
+              ),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 20,
+                color: FvColors.green,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 22),
-        const _AuthLabelRow(label: 'VERIFICATION CODE', trailing: null),
+        const SizedBox(height: 24),
+        const _Label('Verification code'),
         const SizedBox(height: 10),
-        PinCodeTextField(
-          appContext: context,
-          controller: otpCtrl,
-          autoDisposeControllers: false,
-          length: 8,
-          enabled: !loading,
-          keyboardType: TextInputType.number,
-          animationType: AnimationType.fade,
-          enableActiveFill: true,
-          autoFocus: true,
-          cursorColor: const Color(0xFF111111),
-          textStyle: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF141414),
-          ),
-          pinTheme: PinTheme(
-            shape: PinCodeFieldShape.box,
-            borderRadius: BorderRadius.circular(9),
-            fieldHeight: 48,
-            fieldWidth: 38,
-            activeFillColor: Colors.white,
-            selectedFillColor: Colors.white,
-            inactiveFillColor: Colors.white,
-            activeColor: const Color(0xFF111111),
-            selectedColor: const Color(0xFF6D5BD0),
-            inactiveColor: const Color(0xFFE5E5EA),
-            disabledColor: const Color(0xFFE5E5EA),
-            borderWidth: 1.2,
-          ),
-          onChanged: (_) {},
-          onCompleted: (_) {
-            if (!loading) onVerifyOtp();
+        LayoutBuilder(
+          builder: (context, c) {
+            const gap = 8.0;
+            final cell = ((c.maxWidth - gap * 7) / 8).clamp(30.0, 56.0);
+            return PinCodeTextField(
+              appContext: context,
+              controller: otpCtrl,
+              autoDisposeControllers: false,
+              length: 8,
+              enabled: !loading,
+              keyboardType: TextInputType.number,
+              animationType: AnimationType.scale,
+              animationDuration: const Duration(milliseconds: 180),
+              enableActiveFill: true,
+              autoFocus: true,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              cursorColor: FvColors.ink,
+              textStyle: fvFont(
+                size: cell >= 44 ? 24 : 18,
+                weight: FontWeight.w600,
+              ),
+              pinTheme: PinTheme(
+                shape: PinCodeFieldShape.box,
+                borderRadius: BorderRadius.circular(10),
+                fieldHeight: cell * 1.2,
+                fieldWidth: cell,
+                borderWidth: 1.4,
+                activeBorderWidth: 1.4,
+                selectedBorderWidth: 1.8,
+                inactiveBorderWidth: 1.2,
+                activeFillColor: FvColors.soft,
+                selectedFillColor: Colors.white,
+                inactiveFillColor: Colors.white,
+                activeColor: FvColors.ink,
+                selectedColor: FvColors.indigo,
+                inactiveColor: FvColors.line,
+                disabledColor: FvColors.line,
+              ),
+              onChanged: (_) {},
+              onCompleted: (_) {
+                if (!loading) onVerifyOtp();
+              },
+            );
           },
         ),
-        const SizedBox(height: 22),
-        _PrimaryAuthButton(
-          text: 'Verify code',
+        const SizedBox(height: 14),
+        FvSolidButton(
+          label: 'Verify code',
           loading: loading,
-          onPressed: onVerifyOtp,
+          onTap: onVerifyOtp,
         ),
         const SizedBox(height: 18),
+        const _Note(
+          icon: Icons.mark_email_unread_outlined,
+          text: "Can't find it? Check your spam or junk folder.",
+        ),
+        const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               'Didn’t receive the code?',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-                color: Colors.black.withOpacity(0.46),
-              ),
+              style: fvFont(size: 15, color: FvColors.muted),
             ),
-            TextButton(
-              onPressed: loading ? null : onResendOtp,
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF6D5BD0),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                textStyle: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              child: const Text('Resend'),
-            ),
+            const SizedBox(width: 8),
+            FvLink(label: 'Resend', onTap: loading ? () {} : onResendOtp),
           ],
         ),
       ],
@@ -542,328 +537,106 @@ class _OtpForm extends StatelessWidget {
   }
 }
 
-class _AuthLogo extends StatelessWidget {
-  const _AuthLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 140,
-      child: Center(
-        child: Image.asset(
-          'assets/img/logo.png',
-          height: 140,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          filterQuality: FilterQuality.high,
-        ),
-      ),
-    );
-  }
-}
-
-class _AuthLabelRow extends StatelessWidget {
-  const _AuthLabelRow({required this.label, required this.trailing});
-
-  final String label;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.55,
-            color: Colors.black.withOpacity(0.46),
-          ),
-        ),
-        const Spacer(),
-        if (trailing != null) trailing!,
-      ],
-    );
-  }
-}
-
-class _AuthTextField extends StatelessWidget {
-  const _AuthTextField({
-    required this.controller,
-    required this.hintText,
-    required this.keyboardType,
-    required this.textInputAction,
-    required this.enabled,
-    required this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final String hintText;
-  final TextInputType keyboardType;
-  final TextInputAction textInputAction;
-  final bool enabled;
-  final ValueChanged<String> onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 46,
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        onSubmitted: onSubmitted,
-        cursorColor: Colors.black,
-        style: const TextStyle(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF1E1E24),
-        ),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.black.withOpacity(0.28),
-          ),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 12,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: const BorderSide(color: Color(0xFFE5E5EA)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: const BorderSide(color: Color(0xFF111111), width: 1.3),
-          ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: const BorderSide(color: Color(0xFFE5E5EA)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PrimaryAuthButton extends StatelessWidget {
-  const _PrimaryAuthButton({
-    required this.text,
-    required this.loading,
-    required this.onPressed,
-  });
-
-  final String text;
-  final bool loading;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: FilledButton(
-        clipBehavior: Clip.antiAlias,
-        style: FilledButton.styleFrom(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: Colors.black,
-          disabledForegroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-          textStyle: const TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        onPressed: loading ? null : onPressed,
-        child: loading
-            ? const SizedBox(
-                width: 21,
-                height: 21,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.3,
-                  color: Colors.white,
-                ),
-              )
-            : Text(text),
-      ),
-    );
-  }
-}
-
-class _SoftDivider extends StatelessWidget {
-  const _SoftDivider({required this.text});
+class _Label extends StatelessWidget {
+  const _Label(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Container(height: 1, color: const Color(0xFFECECF0))),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: Colors.black.withOpacity(0.38),
-            ),
-          ),
-        ),
-        Expanded(child: Container(height: 1, color: const Color(0xFFECECF0))),
-      ],
-    );
+    return Text(text, style: fvFont(size: 15, weight: FontWeight.w600));
   }
 }
 
-class _LoginBackground extends StatelessWidget {
-  const _LoginBackground();
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: Image.asset(
-            'assets/img/login-background.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-          ),
-        ),
-        Positioned.fill(
-          child: Container(color: Colors.white.withOpacity(0.38)),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0.22, -0.16),
-                radius: 1.08,
-                colors: [
-                  Colors.white.withOpacity(0.02),
-                  Colors.white.withOpacity(0.18),
-                  Colors.white.withOpacity(0.42),
-                ],
-                stops: [0.0, 0.52, 1.0],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-enum ToastType { success, error, info }
-
-class _TopRightToast extends StatelessWidget {
-  const _TopRightToast({
-    required this.message,
-    required this.type,
-    required this.onClose,
-  });
-
-  final String message;
-  final ToastType type;
-  final VoidCallback onClose;
-
-  Color get _accent {
-    switch (type) {
-      case ToastType.success:
-        return const Color(0xFF12B76A);
-      case ToastType.error:
-        return const Color(0xFFF04438);
-      case ToastType.info:
-        return const Color(0xFF111827);
-    }
-  }
-
-  IconData get _icon {
-    switch (type) {
-      case ToastType.success:
-        return Icons.check_rounded;
-      case ToastType.error:
-        return Icons.close_rounded;
-      case ToastType.info:
-        return Icons.info_outline_rounded;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 18, end: 0),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        builder: (context, value, child) {
-          return Transform.translate(offset: Offset(value, 0), child: child);
-        },
-        child: Container(
-          width: 350,
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE5E5EA)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.10),
-                blurRadius: 26,
-                offset: const Offset(0, 14),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: _accent.withOpacity(0.11),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(_icon, color: _accent, size: 19),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF17171C),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: onClose,
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 18,
-                    color: Color(0xFF333333),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: FvColors.soft,
+        borderRadius: BorderRadius.circular(14),
       ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: FvColors.ink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: fvFont(size: 14.5, color: FvColors.muted, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Showcase side: colored metric cards, same as Pricing.
+
+class _Showcase extends StatelessWidget {
+  const _Showcase({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = [
+      FvMetricCard(
+        label: 'Share',
+        icon: Icons.qr_code_2_rounded,
+        color: FvColors.blue,
+        text: 'QR',
+        caption: 'guests join with one scan, no app',
+        height: compact ? 190 : 230,
+      ),
+      FvMetricCard(
+        label: 'Uploads',
+        icon: Icons.all_inclusive_rounded,
+        color: FvColors.green,
+        text: '∞',
+        caption: 'photos, notes and audio',
+        height: compact ? 190 : 230,
+      ),
+      FvMetricCard(
+        label: 'Live',
+        icon: Icons.slideshow_rounded,
+        color: FvColors.orange,
+        text: '24/7',
+        caption: 'slideshow updates in real time',
+        height: compact ? 190 : 230,
+      ),
+      FvMetricCard(
+        label: 'Forever',
+        icon: Icons.shield_outlined,
+        color: FvColors.charcoal,
+        value: 2.99,
+        prefix: '\$',
+        decimals: 2,
+        caption: 'a month to keep memories for good',
+        height: compact ? 190 : 230,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const FvReveal(delay: 200, child: FvEyebrow('Why MyPhotoQR')),
+        const SizedBox(height: 20),
+        FvGridRow(
+          maxColumns: 2,
+          minItemWidth: 150,
+          baseDelay: 260,
+          children: cards,
+        ),
+      ],
     );
   }
 }

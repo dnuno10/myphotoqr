@@ -16,6 +16,10 @@ const _ink = FvColors.ink;
 const _muted = FvColors.muted;
 const _line = FvColors.line;
 
+/// Horizontal breathing room inside scroll views so cards that lift and
+/// scale on hover are never cut at the edges.
+const _hoverRoom = 12.0;
+
 class CreateAlbumPage extends StatefulWidget {
   const CreateAlbumPage({
     super.key,
@@ -77,12 +81,7 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
       FvColors.green,
     ),
     ('graduation', 'Graduation', Icons.school_outlined, FvColors.charcoal),
-    (
-      'corporate',
-      'Corporate',
-      Icons.business_center_outlined,
-      FvColors.lime,
-    ),
+    ('corporate', 'Corporate', Icons.business_center_outlined, FvColors.lime),
     ('party', 'Party', Icons.celebration_outlined, FvColors.orange),
     ('travel', 'Travel', Icons.flight_takeoff_outlined, FvColors.blue),
     ('other', 'Other', Icons.photo_camera_outlined, FvColors.charcoal),
@@ -124,7 +123,7 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
 
     try {
       final draft = AlbumCheckoutDraft(
-        title: _titleCtrl.text.trim(),
+        title: _albumTitle(),
         description: _descCtrl.text.trim(),
         eventType: _eventType,
         eventDate: _eventDate,
@@ -146,8 +145,9 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
         plan: _plan,
         guestUploadsEnabled: _guestUploads,
         moderationEnabled: _moderation && _plan == AlbumPlan.premium,
-        subscriptionInterval:
-            (_subscribe && !_alreadySubscribed) ? _interval : null,
+        subscriptionInterval: (_subscribe && !_alreadySubscribed)
+            ? _interval
+            : null,
       );
 
       await _paymentService.startAlbumCheckout(draft);
@@ -168,6 +168,19 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Event name is optional: fall back to the custom label or event type.
+  String _albumTitle() {
+    final typed = _titleCtrl.text.trim();
+    if (typed.isNotEmpty) return typed;
+    final label = _eventTypeLabelCtrl.text.trim();
+    if (label.isNotEmpty) return label;
+    final type = _eventTypes.firstWhere(
+      (e) => e.$1 == _eventType,
+      orElse: () => _eventTypes.last,
+    );
+    return '${type.$2} album';
   }
 
   Future<void> _pickDate() async {
@@ -313,23 +326,30 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
                           child: SingleChildScrollView(
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: const EdgeInsets.only(top: 28, bottom: 56),
+                            padding: const EdgeInsets.fromLTRB(
+                              _hoverRoom,
+                              28,
+                              _hoverRoom,
+                              56,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [header, formSections],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 24),
+                        const SizedBox(width: 8),
                         SizedBox(
-                          width: 400,
+                          width: 400 + _hoverRoom * 2,
                           child: Column(
                             children: [
                               Expanded(
                                 child: SingleChildScrollView(
-                                  padding: const EdgeInsets.only(
-                                    top: 28,
-                                    bottom: 16,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    _hoverRoom,
+                                    28,
+                                    _hoverRoom,
+                                    16,
                                   ),
                                   child: summary,
                                 ),
@@ -436,13 +456,10 @@ class _CreateAlbumPageState extends State<CreateAlbumPage> {
                 width: width,
                 child: _Field(
                   label: 'Event name',
-                  required: true,
+                  optional: true,
                   child: _textField(
                     controller: _titleCtrl,
                     hint: 'Ex. Ana & Luis Wedding',
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Enter the event name'
-                        : null,
                   ),
                 ),
               ),
@@ -747,13 +764,11 @@ class _Field extends StatelessWidget {
   const _Field({
     required this.label,
     required this.child,
-    this.required = false,
     this.optional = false,
   });
 
   final String label;
   final Widget child;
-  final bool required;
   final bool optional;
 
   @override
@@ -765,15 +780,6 @@ class _Field extends StatelessWidget {
           TextSpan(
             text: label,
             children: [
-              if (required)
-                TextSpan(
-                  text: ' *',
-                  style: fvFont(
-                    size: 15,
-                    weight: FontWeight.w700,
-                    color: FvColors.orange,
-                  ),
-                ),
               if (optional)
                 TextSpan(
                   text: '  optional',
@@ -862,7 +868,11 @@ class _EventTypeTile extends StatelessWidget {
 
 /// Bordered, hoverable input-like tile (date, color pickers).
 class _InputTile extends StatefulWidget {
-  const _InputTile({required this.enabled, required this.onTap, required this.child});
+  const _InputTile({
+    required this.enabled,
+    required this.onTap,
+    required this.child,
+  });
 
   final bool enabled;
   final VoidCallback onTap;
@@ -1133,10 +1143,7 @@ class _ToggleRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: fvFont(size: 13.5, color: _muted),
-                ),
+                Text(subtitle, style: fvFont(size: 13.5, color: _muted)),
               ],
             ),
           ),
@@ -1277,9 +1284,7 @@ class _IncludedLine extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Text(text, style: fvFont(size: 15, height: 1.35)),
-          ),
+          Expanded(child: Text(text, style: fvFont(size: 15, height: 1.35))),
         ],
       ),
     );
@@ -1350,11 +1355,15 @@ class _ForeverOption extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Flexible(
-                  child: FvShimmerBadge(label: 'Highly recommended'),
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FvShimmerBadge(label: 'Highly recommended'),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 12),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
                   width: 28,
@@ -1384,7 +1393,7 @@ class _ForeverOption extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Text(
@@ -1397,24 +1406,29 @@ class _ForeverOption extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text(
-                  price.priceLabel,
-                  style: fvFont(
-                    size: 26,
-                    weight: FontWeight.w500,
-                    color: Colors.white,
-                    letterSpacing: -0.8,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4, left: 4),
-                  child: Text(
-                    '/ ${price.unit}',
-                    style: fvFont(
-                      size: 14,
-                      color: Colors.white.withOpacity(0.75),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      price.priceLabel,
+                      style: fvFont(
+                        size: 26,
+                        weight: FontWeight.w500,
+                        color: Colors.white,
+                        letterSpacing: -0.8,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '/ ${price.unit}',
+                      style: fvFont(
+                        size: 14,
+                        color: Colors.white.withOpacity(0.75),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

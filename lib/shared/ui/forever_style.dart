@@ -104,9 +104,10 @@ class _PulseDotState extends State<_PulseDot>
   @override
   Widget build(BuildContext context) {
     return ScaleTransition(
-      scale: Tween(begin: 0.8, end: 1.1).animate(
-        CurvedAnimation(parent: _c, curve: Curves.easeInOut),
-      ),
+      scale: Tween(
+        begin: 0.8,
+        end: 1.1,
+      ).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
       child: Container(
         width: 9,
         height: 9,
@@ -477,10 +478,8 @@ class FvCountUp extends StatelessWidget {
       tween: Tween(begin: 0, end: value),
       duration: const Duration(milliseconds: 1400),
       curve: Curves.easeOutExpo,
-      builder: (context, v, _) => Text(
-        '$prefix${v.toStringAsFixed(decimals)}$suffix',
-        style: style,
-      ),
+      builder: (context, v, _) =>
+          Text('$prefix${v.toStringAsFixed(decimals)}$suffix', style: style),
     );
   }
 }
@@ -546,13 +545,18 @@ class _FvShimmerBadgeState extends State<FvShimmerBadge>
           children: [
             Icon(widget.icon, size: 16, color: Colors.white),
             const SizedBox(width: 6),
-            Text(
-              widget.label.toUpperCase(),
-              style: fvFont(
-                size: 12.5,
-                weight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 0.8,
+            Flexible(
+              child: Text(
+                widget.label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: fvFont(
+                  size: 12.5,
+                  weight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: 0.8,
+                  height: 1.2,
+                ),
               ),
             ),
           ],
@@ -583,7 +587,9 @@ class FvIntervalSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final track = dark ? Colors.white.withOpacity(0.12) : const Color(0xFFE6E6E8);
+    final track = dark
+        ? Colors.white.withOpacity(0.12)
+        : const Color(0xFFE6E6E8);
     final thumb = dark ? Colors.white : FvColors.ink;
     final activeText = dark ? FvColors.ink : Colors.white;
     final idleText = dark ? Colors.white : FvColors.ink;
@@ -651,23 +657,25 @@ class FvIntervalSwitch extends StatelessWidget {
                   ),
                 ),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(false),
-                      child: label(monthlyLabel, !yearly),
+              Positioned.fill(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(false),
+                        child: label(monthlyLabel, !yearly),
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onChanged(true),
-                      child: label(yearlyLabel, yearly, extra: badge),
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(true),
+                        child: label(yearlyLabel, yearly, extra: badge),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           );
@@ -677,8 +685,9 @@ class FvIntervalSwitch extends StatelessWidget {
   }
 }
 
-TextStyle? _fig(TextStyle? s) =>
-    s == null ? null : GoogleFonts.figtree(textStyle: s.copyWith(fontFamily: ''));
+TextStyle? _fig(TextStyle? s) => s == null
+    ? null
+    : GoogleFonts.figtree(textStyle: s.copyWith(fontFamily: ''));
 
 TextTheme _figtreeTheme(TextTheme t) => t.copyWith(
   displayLarge: _fig(t.displayLarge),
@@ -1021,10 +1030,7 @@ class _FvLinkState extends State<FvLink> {
             children: [
               Text(
                 widget.label,
-                style: fvFont(
-                  size: 15,
-                  weight: FontWeight.w600,
-                ).copyWith(
+                style: fvFont(size: 15, weight: FontWeight.w600).copyWith(
                   decoration: _hover
                       ? TextDecoration.underline
                       : TextDecoration.none,

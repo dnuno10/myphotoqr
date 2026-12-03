@@ -288,7 +288,7 @@ serve(async (req) => {
 
       const adminSupabase = createClient(supabaseUrl, serviceRoleKey);
 
-      const albumTitle = session.metadata?.album_title ?? "Album";
+      const albumTitle = (session.metadata?.album_title ?? "").trim() || "Album";
       const albumEventType = session.metadata?.album_event_type ?? "other";
       const albumEventTypeLabelRaw =
         session.metadata?.album_event_type_label ?? "";
